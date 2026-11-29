@@ -40,17 +40,12 @@ def initModel():
 
     print(f"Model parameters:{number_agents, width, height}")
 
-    # Create the model. The size of the city comes from the map file.
+    # Create the model using the parameters sent by the application
     cityModel = CityModel(number_agents)
-    width, height = cityModel.width, cityModel.height
 
     # Return a message to saying that the model was created successfully
     return jsonify(
-        {
-            "message": f"Parameters recieved, model initiated.\nSize: {width}x{height}",
-            "width": width,
-            "height": height,
-        }
+        {"message": f"Parameters recieved, model initiated.\nSize: {width}x{height}"}
     )
 
 
@@ -79,13 +74,7 @@ def getAgents():
             # print(f"AGENTS: {agents}")
 
             agentPositions = [
-                {
-                    "id": str(a.unique_id),
-                    "x": coordinate[0],
-                    "y": 1,
-                    "z": coordinate[1],
-                    "direction": a.direction,
-                }
+                {"id": str(a.unique_id), "x": coordinate[0], "y": 1, "z": coordinate[1]}
                 for (coordinate, a) in agents
             ]
             # print(f"AGENT POSITIONS: {agentPositions}")
@@ -132,6 +121,7 @@ def getObstacles():
             return jsonify({"message": "Error with obstacle positions"}), 500
 
 
+# --- Added: helper to send the information of the fixed agents
 def fixedAgentsInfo(klass, extra=None):
     """Returns a list with the id and position of every agent of the given
     class. extra(agent) can add more fields (direction, state, ...)."""
@@ -145,7 +135,18 @@ def fixedAgentsInfo(klass, extra=None):
     return info
 
 
-# This route will be used to get the roads and their direction
+# --- Added: cars with their position and direction (to orient the 3D model)
+@app.route("/getCars", methods=["GET"])
+@cross_origin()
+def getCars():
+    try:
+        return jsonify({"positions": fixedAgentsInfo(Car, lambda a: {"direction": a.direction})})
+    except Exception as e:
+        print(e)
+        return jsonify({"message": "Error with car positions"}), 500
+
+
+# --- Added: roads and their direction
 @app.route("/getRoads", methods=["GET"])
 @cross_origin()
 def getRoads():
@@ -156,7 +157,7 @@ def getRoads():
         return jsonify({"message": "Error with road positions"}), 500
 
 
-# This route will be used to get the traffic lights, their direction and state (True = green)
+# --- Added: traffic lights, their direction and state (True = green)
 @app.route("/getTrafficLights", methods=["GET"])
 @cross_origin()
 def getTrafficLights():
@@ -174,7 +175,7 @@ def getTrafficLights():
         return jsonify({"message": "Error with traffic light positions"}), 500
 
 
-# This route will be used to get the destinations
+# --- Added: destinations
 @app.route("/getDestinations", methods=["GET"])
 @cross_origin()
 def getDestinations():
@@ -185,7 +186,7 @@ def getDestinations():
         return jsonify({"message": "Error with destination positions"}), 500
 
 
-# This route will be used to get the statistics of the simulation
+# --- Added: statistics of the simulation and size of the map
 @app.route("/getStats", methods=["GET"])
 @cross_origin()
 def getStats():
@@ -210,15 +211,13 @@ def updateModel():
     if request.method == "GET":
         try:
             # Update the model and return a message to WebGL saying that the model was updated successfully
-            # When no more cars can be added the simulation stops
-            if cityModel.running:
-                cityModel.step()
-                currentStep += 1
+            cityModel.step()
+            currentStep += 1
             return jsonify(
                 {
                     "message": f"Model updated to step {currentStep}.",
                     "currentStep": currentStep,
-                    "running": cityModel.running,
+                    "running": cityModel.running,  # --- Added
                 }
             )
         except Exception as e:
