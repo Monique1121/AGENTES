@@ -40,12 +40,17 @@ def initModel():
 
     print(f"Model parameters:{number_agents, width, height}")
 
-    # Create the model using the parameters sent by the application
+    # Create the model. The size of the city comes from the map file.
     cityModel = CityModel(number_agents)
+    width, height = cityModel.width, cityModel.height
 
     # Return a message to saying that the model was created successfully
     return jsonify(
-        {"message": f"Parameters recieved, model initiated.\nSize: {width}x{height}"}
+        {
+            "message": f"Parameters recieved, model initiated.\nSize: {width}x{height}",
+            "width": width,
+            "height": height,
+        }
     )
 
 
@@ -74,7 +79,13 @@ def getAgents():
             # print(f"AGENTS: {agents}")
 
             agentPositions = [
-                {"id": str(a.unique_id), "x": coordinate[0], "y": 1, "z": coordinate[1]}
+                {
+                    "id": str(a.unique_id),
+                    "x": coordinate[0],
+                    "y": 1,
+                    "z": coordinate[1],
+                    "direction": a.direction,
+                }
                 for (coordinate, a) in agents
             ]
             # print(f"AGENT POSITIONS: {agentPositions}")
@@ -121,6 +132,76 @@ def getObstacles():
             return jsonify({"message": "Error with obstacle positions"}), 500
 
 
+def fixedAgentsInfo(klass, extra=None):
+    """Returns a list with the id and position of every agent of the given
+    class. extra(agent) can add more fields (direction, state, ...)."""
+    info = []
+    for agent in cityModel.agents_by_type.get(klass, []):
+        x, z = agent.cell.coordinate
+        data = {"id": str(agent.unique_id), "x": x, "y": 1, "z": z}
+        if extra:
+            data.update(extra(agent))
+        info.append(data)
+    return info
+
+
+# This route will be used to get the roads and their direction
+@app.route("/getRoads", methods=["GET"])
+@cross_origin()
+def getRoads():
+    try:
+        return jsonify({"positions": fixedAgentsInfo(Road, lambda a: {"direction": a.direction})})
+    except Exception as e:
+        print(e)
+        return jsonify({"message": "Error with road positions"}), 500
+
+
+# This route will be used to get the traffic lights, their direction and state (True = green)
+@app.route("/getTrafficLights", methods=["GET"])
+@cross_origin()
+def getTrafficLights():
+    try:
+        return jsonify(
+            {
+                "positions": fixedAgentsInfo(
+                    Traffic_Light,
+                    lambda a: {"direction": a.direction, "state": a.state},
+                )
+            }
+        )
+    except Exception as e:
+        print(e)
+        return jsonify({"message": "Error with traffic light positions"}), 500
+
+
+# This route will be used to get the destinations
+@app.route("/getDestinations", methods=["GET"])
+@cross_origin()
+def getDestinations():
+    try:
+        return jsonify({"positions": fixedAgentsInfo(Destination)})
+    except Exception as e:
+        print(e)
+        return jsonify({"message": "Error with destination positions"}), 500
+
+
+# This route will be used to get the statistics of the simulation
+@app.route("/getStats", methods=["GET"])
+@cross_origin()
+def getStats():
+    return jsonify(
+        {
+            "step": currentStep,
+            "running": cityModel.running,
+            "cars": len(cityModel.cars),
+            "spawned": cityModel.cars_spawned,
+            "arrived": cityModel.cars_arrived,
+            "width": cityModel.width,
+            "height": cityModel.height,
+        }
+    )
+
+
 # This route will be used to update the model
 @app.route("/update", methods=["GET"])
 @cross_origin()
@@ -129,12 +210,15 @@ def updateModel():
     if request.method == "GET":
         try:
             # Update the model and return a message to WebGL saying that the model was updated successfully
-            cityModel.step()
-            currentStep += 1
+            # When no more cars can be added the simulation stops
+            if cityModel.running:
+                cityModel.step()
+                currentStep += 1
             return jsonify(
                 {
                     "message": f"Model updated to step {currentStep}.",
                     "currentStep": currentStep,
+                    "running": cityModel.running,
                 }
             )
         except Exception as e:
