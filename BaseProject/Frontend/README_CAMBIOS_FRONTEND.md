@@ -34,8 +34,9 @@ semáforos van en el siguiente paso.
 | `assets/models/wheel.obj` | Copiado sin cambios | `Graphics/assets/models` |
 | `assets/models/stoplight_1.obj`, `.mtl` | Copiado sin cambios | `Graphics/assets/models` |
 | `assets/models/cube_normals.obj` | Copiado sin cambios | `Graphics/assets/models` |
-| `assets/shaders/vs_phong_traffic.glsl` | Copia con 3 cambios | `Graphics/11_Lighting/07_phong_activity/vs_phong_activity.glsl` |
-| `assets/shaders/fs_phong_traffic.glsl` | Copia con 3 cambios | `Graphics/11_Lighting/07_phong_activity/fs_phong_activity.glsl` |
+| `assets/models/sphere_flat.obj` | Copiado sin cambios (paso 3) | `Graphics/assets/models` |
+| `assets/shaders/vs_phong_traffic.glsl` | Copia + líneas agregadas | `Graphics/11_Lighting/07_phong_activity/vs_phong_activity.glsl` |
+| `assets/shaders/fs_phong_traffic.glsl` | Copia + líneas agregadas | `Graphics/11_Lighting/07_phong_activity/fs_phong_activity.glsl` |
 | `src/traffic_api.ts` | Nuevo | Basado en `libs/api_connection.ts`. Usa `/getCars` y `/getStats` (endpoints agregados) |
 | `src/traffic.ts` | Nuevo | Basado en `src/random_agents.ts` y en `07_phong_activity.ts` (luz con `Light3D` y uniforms de Phong). Paso 2: autos y ruedas |
 | `index.html` | Modificado | Ahora carga `src/traffic.ts` en lugar de `src/random_agents.ts` |
@@ -86,6 +87,30 @@ Cambios en `src/traffic.ts` (el código completo está más abajo):
 - **Refactor pequeño**: `prepareObject` ahora llama a `drawWithMatrix`, que recibe una matriz ya
   construida. Así el auto y las ruedas usan la misma función de dibujo que la ciudad.
 
+## Paso 3: luces de los semáforos
+
+El enunciado pide *usar fuentes de iluminación para que se vea en qué color está cada semáforo*.
+
+- **Shaders** (solo se agregaron líneas, marcadas con `// TRAFFIC:`; el cálculo de Phong de la
+  actividad con la luz del sol queda igual):
+  - `vs_phong_traffic.glsl` manda además la posición del punto en el mundo (`v_worldPosition`).
+  - `fs_phong_traffic.glsl` agrega 48 luces puntuales (`u_trafficLightPosition[48]`,
+    `u_trafficLightColor[48]`), una por semáforo. Para cada una calcula el término difuso de Phong
+    (`max(dot(normal, dirección a la luz), 0)`) multiplicado por una **atenuación**
+    `1 / (c + l·d + q·d²)` y por `max(1 - d / rango, 0)`, para que cada semáforo solo ilumine
+    su calle (sin el rango, las 48 luces pintaban de rojo toda la ciudad).
+  - `u_emissive`: luz propia de una superficie, para el foco encendido.
+- **`src/traffic.ts`**:
+  - `trafficLightUniforms()`: arma los arreglos con la posición (sobre el semáforo, a 0.6 de altura)
+    y el color de cada luz: **verde** si `state` es `true` y **rojo** si es `false`. El estado
+    viene de `/getTrafficLights` en cada step.
+  - `renderBulbs()`: dibuja una esfera (`sphere_flat.obj`) sobre el foco encendido del modelo del
+    semáforo (el verde o el rojo, según su estado). Es hija del semáforo:
+    `Foco = Semáforo · T(posición del foco) · S(0.08)`. Es negra y solo se ve su brillo (`u_emissive`).
+  - `drawWithMatrix` recibe un parámetro opcional `emissive` (negro por defecto).
+- **Tiempos**: los semáforos cambian con el `step()` original del profe (`S` cada 15 steps, `s` cada 7),
+  así que a veces todos están en rojo o los dos ejes en verde.
+
 ## Cambios en los shaders (contra la actividad de Phong)
 
 Líneas con `+` agregadas, con `-` quitadas.
@@ -102,16 +127,18 @@ Líneas con `+` agregadas, con `-` quitadas.
  
  // Scene uniforms
  uniform vec3 u_lightWorldPosition;
-@@ -14,6 +16,8 @@
+@@ -14,6 +16,10 @@
  out vec3 v_normal;
  out vec3 v_surfaceToLight;
  out vec3 v_surfaceToView;
 +// TRAFFIC: send the vertex color to the fragment shader
 +out vec4 v_color;
++// TRAFFIC: position of the surface in the world (for the traffic light lights)
++out vec3 v_worldPosition;
  
  void main() {
      // Transform the position of the vertices
-@@ -32,4 +36,7 @@
+@@ -32,4 +38,10 @@
      //         surface toward the view (camera).
      v_surfaceToLight = u_lightWorldPosition - surfaceWorldPosition;  // PLACEHOLDER: replace me
      v_surfaceToView = u_viewWorldPosition - surfaceWorldPosition;    // PLACEHOLDER: replace me
@@ -120,22 +147,41 @@ Líneas con `+` agregadas, con `-` quitadas.
 +
 +    // TRAFFIC: pass the color of the vertex
 +    v_color = a_color;
++
++    // TRAFFIC: send the world position of the surface
++    v_worldPosition = surfaceWorldPosition;
 +}
 ```
 
 ### `assets/shaders/fs_phong_traffic.glsl`
 
 ```diff
-@@ -4,6 +4,8 @@
+@@ -4,7 +4,24 @@
  in vec3 v_normal;
  in vec3 v_surfaceToLight;
  in vec3 v_surfaceToView;
 +// TRAFFIC: color of the vertex (from the MTL file, white if the model has none)
 +in vec4 v_color;
++// TRAFFIC: world position of the surface
++in vec3 v_worldPosition;
  
++// TRAFFIC: one point light for each traffic light (green or red)
++const int NUM_TRAFFIC_LIGHTS = 48;
++uniform vec3 u_trafficLightPosition[NUM_TRAFFIC_LIGHTS];
++uniform vec4 u_trafficLightColor[NUM_TRAFFIC_LIGHTS];
++// TRAFFIC: attenuation, so each traffic light only lights its surroundings
++uniform float u_constant;
++uniform float u_linear;
++uniform float u_quadratic;
++// TRAFFIC: distance after which a traffic light does not light anymore
++uniform float u_range;
++// TRAFFIC: light emitted by the surface itself (the bulb that is on)
++uniform vec4 u_emissive;
++
  // Scene uniforms (from Light3D)
  uniform vec4 u_ambientLight;
-@@ -32,7 +34,7 @@
+ uniform vec4 u_diffuseLight;
+@@ -32,7 +49,7 @@
      //         The light contribution that reaches the surface no matter
      //         its orientation. Combines the material colors with the
      //         light.
@@ -144,7 +190,7 @@ Líneas con `+` agregadas, con `-` quitadas.
  
      // TODO 2: Diffuse term (Lambert's law)
      //         The light absorbed and re-emitted by the surface, based on
-@@ -40,7 +42,7 @@
+@@ -40,7 +57,7 @@
      //         away from the light contributes nothing (negative values
      //         are not physical).
      float diffuseIntensity = max(dot(normal, surfToLightDirection), 0.0);
@@ -153,6 +199,25 @@ Líneas con `+` agregadas, con `-` quitadas.
  
      // TODO 3: Reflection vector
      //         The direction in which a ray of light bouncing off this
+@@ -63,4 +80,18 @@
+     // PLACEHOLDER: replace me (an unlit gray cube is rendered until you do)
+     outColor = ambientColor + diffuseColor + specularColor;
+ 
++    // TRAFFIC: diffuse term of each traffic light, with attenuation
++    for (int i = 0; i < NUM_TRAFFIC_LIGHTS; i++) {
++        vec3 surfToTrafficLight = u_trafficLightPosition[i] - v_worldPosition;
++        float distance = length(surfToTrafficLight);
++        float attenuation = 1.0 / (u_constant + u_linear * distance + u_quadratic * distance * distance);
++        attenuation *= max(1.0 - distance / u_range, 0.0);
++        float trafficDiffuse = max(dot(normal, normalize(surfToTrafficLight)), 0.0);
++        outColor += trafficDiffuse * attenuation * u_trafficLightColor[i] * u_diffuseColor * v_color;
++    }
++
++    // TRAFFIC: the bulb that is on glows with its own color
++    outColor += u_emissive;
++    outColor.a = 1.0;
++
+ }
 ```
 
 ## Código completo de los archivos nuevos
@@ -180,6 +245,8 @@ out vec3 v_surfaceToLight;
 out vec3 v_surfaceToView;
 // TRAFFIC: send the vertex color to the fragment shader
 out vec4 v_color;
+// TRAFFIC: position of the surface in the world (for the traffic light lights)
+out vec3 v_worldPosition;
 
 void main() {
     // Transform the position of the vertices
@@ -201,6 +268,9 @@ void main() {
 
     // TRAFFIC: pass the color of the vertex
     v_color = a_color;
+
+    // TRAFFIC: send the world position of the surface
+    v_worldPosition = surfaceWorldPosition;
 }
 ```
 
@@ -215,6 +285,21 @@ in vec3 v_surfaceToLight;
 in vec3 v_surfaceToView;
 // TRAFFIC: color of the vertex (from the MTL file, white if the model has none)
 in vec4 v_color;
+// TRAFFIC: world position of the surface
+in vec3 v_worldPosition;
+
+// TRAFFIC: one point light for each traffic light (green or red)
+const int NUM_TRAFFIC_LIGHTS = 48;
+uniform vec3 u_trafficLightPosition[NUM_TRAFFIC_LIGHTS];
+uniform vec4 u_trafficLightColor[NUM_TRAFFIC_LIGHTS];
+// TRAFFIC: attenuation, so each traffic light only lights its surroundings
+uniform float u_constant;
+uniform float u_linear;
+uniform float u_quadratic;
+// TRAFFIC: distance after which a traffic light does not light anymore
+uniform float u_range;
+// TRAFFIC: light emitted by the surface itself (the bulb that is on)
+uniform vec4 u_emissive;
 
 // Scene uniforms (from Light3D)
 uniform vec4 u_ambientLight;
@@ -273,6 +358,20 @@ void main() {
     //         same light: combine them into the color of the fragment.
     // PLACEHOLDER: replace me (an unlit gray cube is rendered until you do)
     outColor = ambientColor + diffuseColor + specularColor;
+
+    // TRAFFIC: diffuse term of each traffic light, with attenuation
+    for (int i = 0; i < NUM_TRAFFIC_LIGHTS; i++) {
+        vec3 surfToTrafficLight = u_trafficLightPosition[i] - v_worldPosition;
+        float distance = length(surfToTrafficLight);
+        float attenuation = 1.0 / (u_constant + u_linear * distance + u_quadratic * distance * distance);
+        attenuation *= max(1.0 - distance / u_range, 0.0);
+        float trafficDiffuse = max(dot(normal, normalize(surfToTrafficLight)), 0.0);
+        outColor += trafficDiffuse * attenuation * u_trafficLightColor[i] * u_diffuseColor * v_color;
+    }
+
+    // TRAFFIC: the bulb that is on glows with its own color
+    outColor += u_emissive;
+    outColor.a = 1.0;
 
 }
 ```
@@ -406,6 +505,7 @@ export async function getStats(): Promise<Stats> {
  * Step 1: draws the city (roads, buildings, destinations and traffic lights)
  * with 3D models and Phong lighting.
  * Step 2: cars and their wheels, moved with transformation matrices.
+ * Step 3: a green or red light for every traffic light, and its bulb on.
  *
  * Requires the traffic server running:
  * BaseProject/TrafficBackend/city_server.py
@@ -438,6 +538,7 @@ import stoplightMtl from '../assets/models/stoplight_1.mtl?raw';
 import carObj from '../assets/models/car-2024-301.obj?raw';
 import carMtl from '../assets/models/car-2024-301.mtl?raw';
 import wheelObj from '../assets/models/wheel.obj?raw';
+import sphereObj from '../assets/models/sphere_flat.obj?raw';
 
 // Rotation (radians, around Y) so the traffic light faces the cars that
 // arrive in each direction. The model faces +Z. In the world, "Up" in the
@@ -487,6 +588,17 @@ interface Car3D {
     spin: number;                 // Rotation of the wheels around their axle
 }
 
+// ------------------------------------------------------- traffic lights
+// Center of the green and red bulbs in the coordinates of the stoplight model
+// (slightly in front of the lamp so the glowing sphere is visible)
+const GREEN_BULB: [number, number, number] = [ 0.092, 1.987, 0.07];
+const RED_BULB: [number, number, number] = [-0.148, 1.987, 0.07];
+// Color of the light of each state (values above 1 make the light stronger)
+const GREEN_LIGHT = [0.0, 2.0, 0.4, 1.0];
+const RED_LIGHT = [1.8, 0.0, 0.0, 1.0];
+// Height of the point light above the street
+const TRAFFIC_LIGHT_HEIGHT = 0.6;
+
 // An object of the city and the template (model) it uses
 interface CityObject {
     name: string;
@@ -513,6 +625,7 @@ class TrafficScene extends Scene {
     cars = new Map<string, Car3D>();
     sinceUpdate: number = 0;     // Milliseconds since the cars got new positions
     trafficLights = new Map<string, AgentInfo>();
+    stoplights = new Map<string, Object3DProgram>();   // 3D model of each traffic light
     statsElement: HTMLElement | null = document.getElementById('stats');
 
     constructor(gl: WebGL2RenderingContext) {
@@ -546,6 +659,11 @@ class TrafficScene extends Scene {
         const stoplightLoader = new ObjLoader();
         stoplightLoader.loadMtl(stoplightMtl);
         this.addObject('stoplight', 'phong', stoplightLoader.loadObj(stoplightObj), [1, 1, 1, 1]);
+
+        // Small sphere that glows over the bulb that is on
+        const sphere = new ObjLoader().loadObj(sphereObj);
+        sphere.a_color.data = sphere.a_color.data.map(() => 1);
+        this.addObject('bulb', 'phong', sphere, [0, 0, 0, 1]);  // Black: only its glow is seen
 
         // The car uses the colors of its MTL file (object color white)
         const carLoader = new ObjLoader();
@@ -622,6 +740,8 @@ class TrafficScene extends Scene {
             stoplight.transforms.s = { x: 0.5, y: 0.5, z: 0.5 };
             stoplight.transforms.rr.y = LIGHT_ROTATION[light.direction ?? 'Up'];
             this.trafficLights.set(light.id, light);
+            this.stoplights.set(light.id, stoplight);
+            this.duplicateObject(`bulb_${light.id}`, 'bulb');
         }
     }
 
@@ -653,7 +773,8 @@ class TrafficScene extends Scene {
     /*
      * Draws the object with the given name using an already built world matrix.
      */
-    drawWithMatrix(name: string, world: Mat4, viewProjectionMatrix: Mat4): void {
+    drawWithMatrix(name: string, world: Mat4, viewProjectionMatrix: Mat4,
+                   emissive: number[] = [0, 0, 0, 0]): void {
         const object = this.getObject(name);
 
         const uniforms = {
@@ -664,9 +785,48 @@ class TrafficScene extends Scene {
             u_diffuseColor: object.color,
             u_specularColor: object.color,
             u_shininess: object.shininess,
+            u_emissive: emissive,
         };
 
         this.drawObject(name, uniforms);
+    }
+
+    /*
+     * Position and color of the point light of every traffic light,
+     * green or red according to its state, for the shader.
+     */
+    trafficLightUniforms() {
+        const positions: number[] = [];
+        const colors: number[] = [];
+        for (const [id, light] of this.trafficLights) {
+            const stoplight = this.stoplights.get(id)!;
+            positions.push(stoplight.transforms.t.x, TRAFFIC_LIGHT_HEIGHT, stoplight.transforms.t.z);
+            colors.push(...(light.state ? GREEN_LIGHT : RED_LIGHT));
+        }
+        return {
+            u_trafficLightPosition: positions,
+            u_trafficLightColor: colors,
+            u_constant: 1.0,
+            u_linear: 0.7,
+            u_quadratic: 1.2,
+            u_range: 2.5,
+        };
+    }
+
+    /*
+     * Draws the bulb that is on over each traffic light. It is a child of the
+     * stoplight model:  Bulb = Stoplight * T(bulb position) * S(size)
+     */
+    renderBulbs(viewProjectionMatrix: Mat4): void {
+        for (const [id, light] of this.trafficLights) {
+            const stoplightMatrix = this.worldMatrix(this.stoplights.get(id)!);
+            const bulb = light.state ? GREEN_BULB : RED_BULB;
+            let bulbMatrix: Mat4 = M4.scale(V3.create(0.08, 0.08, 0.08));
+            bulbMatrix = M4.multiply(M4.translation(V3.create(...bulb)), bulbMatrix);
+            bulbMatrix = M4.multiply(stoplightMatrix, bulbMatrix);
+            const glow = light.state ? [0.1, 1.0, 0.3, 1] : [1.0, 0.1, 0.1, 1];
+            this.drawWithMatrix(`bulb_${id}`, bulbMatrix, viewProjectionMatrix, glow);
+        }
     }
 
     /*
@@ -781,6 +941,7 @@ class TrafficScene extends Scene {
             u_specularLight: this.getLight('sun').specular,
             u_lightWorldPosition: this.getLight('sun').posArray,
             u_viewWorldPosition: this.camera.posArray,
+            ...this.trafficLightUniforms(),
         };
         for (const [_name, program] of this.programs) {
             gl.useProgram(program.program);
@@ -791,6 +952,7 @@ class TrafficScene extends Scene {
             this.prepareObject(cityObject, viewProjectionMatrix);
         }
         this.renderCars(viewProjectionMatrix, deltaTime);
+        this.renderBulbs(viewProjectionMatrix);
 
         // Advance the simulation after the elapsed time
         this.elapsed += deltaTime;
