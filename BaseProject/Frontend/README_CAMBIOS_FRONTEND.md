@@ -37,7 +37,7 @@ semáforos van en el siguiente paso.
 | `assets/shaders/vs_phong_traffic.glsl` | Copia con 3 cambios | `Graphics/11_Lighting/07_phong_activity/vs_phong_activity.glsl` |
 | `assets/shaders/fs_phong_traffic.glsl` | Copia con 3 cambios | `Graphics/11_Lighting/07_phong_activity/fs_phong_activity.glsl` |
 | `src/traffic_api.ts` | Nuevo | Basado en `libs/api_connection.ts`. Usa `/getCars` y `/getStats` (endpoints agregados) |
-| `src/traffic.ts` | Nuevo | Basado en `src/random_agents.ts` y en `07_phong_activity.ts` (luz con `Light3D` y uniforms de Phong) |
+| `src/traffic.ts` | Nuevo | Basado en `src/random_agents.ts` y en `07_phong_activity.ts` (luz con `Light3D` y uniforms de Phong). Paso 2: autos y ruedas |
 | `index.html` | Modificado | Ahora carga `src/traffic.ts` en lugar de `src/random_agents.ts` |
 
 Todo sale del repo AGENTES. Los archivos originales del profe (`libs/*`, `src/random_agents.ts`) **no se modificaron**.
@@ -61,6 +61,30 @@ Todo sale del repo AGENTES. Los archivos originales del profe (`libs/*`, `src/ra
   (función `worldMatrix`), igual que en los ejemplos del curso.
 - **`shininess`**: `clone()` de `object3d_multi_shader.ts` no copia `shininess`, así que se asigna
   a cada copia. Sin esto la iluminación sale blanca.
+
+## Paso 2: autos y ruedas con matrices de transformación
+
+Cambios en `src/traffic.ts` (el código completo está más abajo):
+
+- **Modelos**: se cargan `car-2024-301.obj` + `.mtl` (colores del MTL) y `wheel.obj` (sin MTL,
+  vértices en blanco y color de objeto gris oscuro). Se importan igual que el semáforo, con `?raw`.
+- **Datos del servidor**: en cada step se piden los autos a `/getCars` (posición y dirección).
+  Los autos nuevos se crean con `duplicateObject` (un cuerpo y 4 ruedas) y los que ya no vienen
+  (llegaron a su destino) se quitan de la escena.
+- **Matriz del auto**: `Car = T(posición) · Ry(dirección) · S(0.09)`. El modelo mide ~9.4 unidades
+  de largo y su frente apunta a +X. La rotación sale de `CAR_ANGLE`: Right = 0°, Left = 180°,
+  Up = 90°, Down = -90°.
+- **Matriz de cada rueda** (jerárquica, la rueda es hija del auto):
+  `Wheel = Car · T(offset) · Ry(90°) · Rx(giro) · S(1.6, 0.9, 0.9)`.
+  - `T(offset)` pone la rueda en su esquina del auto (`WHEEL_OFFSETS`, en unidades del modelo del auto).
+  - `Ry(90°)` acuesta el eje de la rueda (eje X del modelo) a lo ancho del auto.
+  - `Rx(giro)` hace rodar la rueda sobre su propio eje: `giro -= distancia / radio`.
+  - Como se multiplica por `Car`, la rueda se mueve y gira junto con el auto.
+- **Movimiento suave** (idea de la actividad A3): entre un step y otro se interpola la posición y
+  el ángulo con `t = tiempo desde el último step / ms por step`. Al dar vuelta, el auto gira por
+  el camino más corto (`atan2(sin Δ, cos Δ)`).
+- **Refactor pequeño**: `prepareObject` ahora llama a `drawWithMatrix`, que recibe una matriz ya
+  construida. Así el auto y las ruedas usan la misma función de dibujo que la ciudad.
 
 ## Cambios en los shaders (contra la actividad de Phong)
 
@@ -380,7 +404,8 @@ export async function getStats(): Promise<Stats> {
  * Graphics/11_Lighting/07_phong_activity (shaders and use of Light3D).
  *
  * Step 1: draws the city (roads, buildings, destinations and traffic lights)
- * with 3D models and Phong lighting. Cars and traffic light lights come next.
+ * with 3D models and Phong lighting.
+ * Step 2: cars and their wheels, moved with transformation matrices.
  *
  * Requires the traffic server running:
  * BaseProject/TrafficBackend/city_server.py
@@ -390,7 +415,7 @@ export async function getStats(): Promise<Stats> {
 
 import * as twgl from 'twgl-base.js';
 import GUI from 'lil-gui';
-import { M4, type Mat4, type Vec3 } from '../libs/3d-lib';
+import { M4, V3, type Mat4, type Vec3 } from '../libs/3d-lib';
 import { Scene } from '../libs/scene_multi_shader.js';
 import { type Color } from '../libs/color.ts';
 import { Object3DProgram } from '../libs/object3d_multi_shader.ts';
@@ -400,7 +425,7 @@ import { ObjLoader } from '../libs/obj_loader.ts';
 
 // Functions for the communication with the traffic server
 import { type AgentInfo, initTrafficModel, getCity,
-         getTrafficLights, updateModel, getStats } from './traffic_api.ts';
+         getTrafficLights, getCars, updateModel, getStats } from './traffic_api.ts';
 
 // Phong shaders (based on the Phong activity, 07_phong_activity)
 import vsPhongGLSL from '../assets/shaders/vs_phong_traffic.glsl?raw';
@@ -410,6 +435,9 @@ import fsPhongGLSL from '../assets/shaders/fs_phong_traffic.glsl?raw';
 import cubeObj from '../assets/models/cube_normals.obj?raw';
 import stoplightObj from '../assets/models/stoplight_1.obj?raw';
 import stoplightMtl from '../assets/models/stoplight_1.mtl?raw';
+import carObj from '../assets/models/car-2024-301.obj?raw';
+import carMtl from '../assets/models/car-2024-301.mtl?raw';
+import wheelObj from '../assets/models/wheel.obj?raw';
 
 // Rotation (radians, around Y) so the traffic light faces the cars that
 // arrive in each direction. The model faces +Z. In the world, "Up" in the
@@ -420,6 +448,44 @@ const LIGHT_ROTATION: Record<string, number> = {
     Up: 0,
     Down: Math.PI,
 };
+
+// ---------------------------------------------------------------- cars
+// Rotation (radians, around Y) of the car for each direction. The car model
+// is longer along X and its front points to +X. Ry(a) sends +X to
+// (cos a, 0, -sin a), so "Up" (world -Z) is +90 degrees.
+const CAR_ANGLE: Record<string, number> = {
+    Right: 0,
+    Left: Math.PI,
+    Up: Math.PI / 2,
+    Down: -Math.PI / 2,
+};
+
+// The car model measures ~9.4 units long; scaled to ~0.85 of a cell
+const CAR_SCALE = 0.09;
+
+// Position of each wheel in the coordinates of the car model
+// (front/back on X, left/right on Z, height of the axle on Y)
+const WHEEL_OFFSETS: [number, number, number][] = [
+    [ 2.9, 0.9,  2.0],
+    [ 2.9, 0.9, -2.0],
+    [-2.6, 0.9,  2.0],
+    [-2.6, 0.9, -2.0],
+];
+// Radius of the wheel in car model units (the wheel model has radius 1)
+const WHEEL_RADIUS = 0.9;
+
+// A car in the scene: its body, its 4 wheels and the data to animate it
+interface Car3D {
+    body: string;                 // Name of the body object in the scene
+    wheels: string[];             // Names of the 4 wheel objects
+    from: [number, number];       // Position (x, z) at the previous step
+    to: [number, number];         // Position (x, z) at the current step
+    angleFrom: number;            // Rotation at the previous step
+    angleTo: number;              // Rotation at the current step
+    current: [number, number];    // Interpolated position drawn this frame
+    angle: number;                // Interpolated rotation drawn this frame
+    spin: number;                 // Rotation of the wheels around their axle
+}
 
 // An object of the city and the template (model) it uses
 interface CityObject {
@@ -444,6 +510,8 @@ class TrafficScene extends Scene {
     running: boolean = true;
 
     city: CityObject[] = [];
+    cars = new Map<string, Car3D>();
+    sinceUpdate: number = 0;     // Milliseconds since the cars got new positions
     trafficLights = new Map<string, AgentInfo>();
     statsElement: HTMLElement | null = document.getElementById('stats');
 
@@ -478,6 +546,16 @@ class TrafficScene extends Scene {
         const stoplightLoader = new ObjLoader();
         stoplightLoader.loadMtl(stoplightMtl);
         this.addObject('stoplight', 'phong', stoplightLoader.loadObj(stoplightObj), [1, 1, 1, 1]);
+
+        // The car uses the colors of its MTL file (object color white)
+        const carLoader = new ObjLoader();
+        carLoader.loadMtl(carMtl);
+        this.addObject('car', 'phong', carLoader.loadObj(carObj), [1, 1, 1, 1]);
+
+        // The wheel has no MTL file: white vertices and a dark object color
+        const wheel = new ObjLoader().loadObj(wheelObj);
+        wheel.a_color.data = wheel.a_color.data.map(() => 1);
+        this.addObject('wheel', 'phong', wheel, [0.08, 0.08, 0.08, 1]);
     }
 
     /*
@@ -568,8 +646,15 @@ class TrafficScene extends Scene {
      * Sets the uniforms of an object and draws it.
      */
     prepareObject(cityObject: CityObject, viewProjectionMatrix: Mat4): void {
-        const { object } = cityObject;
-        const world = this.worldMatrix(object);
+        const world = this.worldMatrix(cityObject.object);
+        this.drawWithMatrix(cityObject.name, world, viewProjectionMatrix);
+    }
+
+    /*
+     * Draws the object with the given name using an already built world matrix.
+     */
+    drawWithMatrix(name: string, world: Mat4, viewProjectionMatrix: Mat4): void {
+        const object = this.getObject(name);
 
         const uniforms = {
             u_world: world,
@@ -581,7 +666,99 @@ class TrafficScene extends Scene {
             u_shininess: object.shininess,
         };
 
-        this.drawObject(cityObject.name, uniforms);
+        this.drawObject(name, uniforms);
+    }
+
+    /*
+     * Receives the new positions of the cars from the server.
+     * New cars get a body and 4 wheels; cars that arrived are removed.
+     */
+    updateCars(carsInfo: AgentInfo[]): void {
+        const seen = new Set<string>();
+
+        for (const info of carsInfo) {
+            seen.add(info.id);
+            const [x, z] = this.toWorld(info);
+            const angle = CAR_ANGLE[info.direction ?? 'Right'];
+            const car = this.cars.get(info.id);
+
+            if (car === undefined) {
+                // New car: duplicate the car and wheel templates
+                const body = `car_${info.id}`;
+                this.duplicateObject(body, 'car').shininess = 60;
+                const wheels = WHEEL_OFFSETS.map((_offset, i) => {
+                    const name = `wheel_${info.id}_${i}`;
+                    this.duplicateObject(name, 'wheel').shininess = 10;
+                    return name;
+                });
+                this.cars.set(info.id, {
+                    body, wheels,
+                    from: [x, z], to: [x, z], current: [x, z],
+                    angleFrom: angle, angleTo: angle, angle,
+                    spin: 0,
+                });
+            } else {
+                // Existing car: animate from where it is drawn now to the new cell
+                car.from = [...car.current];
+                car.to = [x, z];
+                car.angleFrom = car.angle;
+                // Turn the shortest way (e.g. from 170 to -170 degrees)
+                let delta = angle - car.angle;
+                delta = Math.atan2(Math.sin(delta), Math.cos(delta));
+                car.angleTo = car.angle + delta;
+            }
+        }
+
+        // Cars that are no longer in the simulation reached their destination
+        for (const id of [...this.cars.keys()]) {
+            if (!seen.has(id)) {
+                this.cars.delete(id);
+            }
+        }
+
+        this.sinceUpdate = 0;
+    }
+
+    /*
+     * Draws every car with transformation matrices:
+     *   Car   = T(position) * Ry(direction) * S(scale)
+     *   Wheel = Car * T(offset) * Ry(90) * Rx(spin) * S(radius)
+     * The wheels are children of the car: they move and turn with it, and
+     * also spin around their own axle according to the distance travelled.
+     */
+    renderCars(viewProjectionMatrix: Mat4, deltaTime: number): void {
+        this.sinceUpdate += deltaTime;
+        // Fraction of the way between the previous and the current step
+        const t = Math.min(1, this.sinceUpdate / this.settings.updateDelay);
+
+        for (const car of this.cars.values()) {
+            // Linear interpolation of the position and the rotation
+            const x = car.from[0] + (car.to[0] - car.from[0]) * t;
+            const z = car.from[1] + (car.to[1] - car.from[1]) * t;
+            const distance = Math.hypot(x - car.current[0], z - car.current[1]);
+            car.current = [x, z];
+            car.angle = car.angleFrom + (car.angleTo - car.angleFrom) * t;
+
+            // The wheels roll: angle = distance / radius (in world units)
+            car.spin -= distance / (WHEEL_RADIUS * CAR_SCALE);
+
+            // Matrix of the car
+            let carMatrix: Mat4 = M4.identity();
+            carMatrix = M4.multiply(M4.scale(V3.create(CAR_SCALE, CAR_SCALE, CAR_SCALE)), carMatrix);
+            carMatrix = M4.multiply(M4.rotationY(car.angle), carMatrix);
+            carMatrix = M4.multiply(M4.translation(V3.create(x, 0, z)), carMatrix);
+            this.drawWithMatrix(car.body, carMatrix, viewProjectionMatrix);
+
+            // Matrix of each wheel, relative to the car
+            car.wheels.forEach((wheelName, i) => {
+                let wheelMatrix: Mat4 = M4.scale(V3.create(1.6, WHEEL_RADIUS, WHEEL_RADIUS));
+                wheelMatrix = M4.multiply(M4.rotationX(car.spin), wheelMatrix);
+                wheelMatrix = M4.multiply(M4.rotationY(Math.PI / 2), wheelMatrix);
+                wheelMatrix = M4.multiply(M4.translation(V3.create(...WHEEL_OFFSETS[i])), wheelMatrix);
+                wheelMatrix = M4.multiply(carMatrix, wheelMatrix);
+                this.drawWithMatrix(wheelName, wheelMatrix, viewProjectionMatrix);
+            });
+        }
     }
 
     // Function to do the actual display of the scene
@@ -613,6 +790,7 @@ class TrafficScene extends Scene {
         for (const cityObject of this.city) {
             this.prepareObject(cityObject, viewProjectionMatrix);
         }
+        this.renderCars(viewProjectionMatrix, deltaTime);
 
         // Advance the simulation after the elapsed time
         this.elapsed += deltaTime;
@@ -630,6 +808,7 @@ class TrafficScene extends Scene {
     async step(): Promise<void> {
         try {
             this.running = await updateModel();
+            this.updateCars(await getCars());
             for (const light of await getTrafficLights()) {
                 this.trafficLights.set(light.id, light);
             }
@@ -683,6 +862,7 @@ async function main(): Promise<number> {
     const city = await getCity();
     scene.setupCity(width, height, city.roads, city.obstacles,
                     city.trafficLights, city.destinations);
+    scene.updateCars(await getCars());
 
     scene.setupUI();
     scene.draw(0);
