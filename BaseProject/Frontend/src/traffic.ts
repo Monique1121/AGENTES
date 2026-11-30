@@ -7,6 +7,7 @@
  * Step 1: draws the city (roads, buildings, destinations and traffic lights)
  * with 3D models and Phong lighting.
  * Step 2: cars and their wheels, moved with transformation matrices.
+ * Step 3: a green or red light for every traffic light, and its bulb on.
  *
  * Requires the traffic server running:
  * BaseProject/TrafficBackend/city_server.py
@@ -39,6 +40,7 @@ import stoplightMtl from '../assets/models/stoplight_1.mtl?raw';
 import carObj from '../assets/models/car-2024-301.obj?raw';
 import carMtl from '../assets/models/car-2024-301.mtl?raw';
 import wheelObj from '../assets/models/wheel.obj?raw';
+import sphereObj from '../assets/models/sphere_flat.obj?raw';
 
 // Rotation (radians, around Y) so the traffic light faces the cars that
 // arrive in each direction. The model faces +Z. In the world, "Up" in the
@@ -88,6 +90,17 @@ interface Car3D {
     spin: number;                 // Rotation of the wheels around their axle
 }
 
+// ------------------------------------------------------- traffic lights
+// Center of the green and red bulbs in the coordinates of the stoplight model
+// (slightly in front of the lamp so the glowing sphere is visible)
+const GREEN_BULB: [number, number, number] = [ 0.092, 1.987, 0.07];
+const RED_BULB: [number, number, number] = [-0.148, 1.987, 0.07];
+// Color of the light of each state (values above 1 make the light stronger)
+const GREEN_LIGHT = [0.0, 2.0, 0.4, 1.0];
+const RED_LIGHT = [1.8, 0.0, 0.0, 1.0];
+// Height of the point light above the street
+const TRAFFIC_LIGHT_HEIGHT = 0.6;
+
 // An object of the city and the template (model) it uses
 interface CityObject {
     name: string;
@@ -114,6 +127,7 @@ class TrafficScene extends Scene {
     cars = new Map<string, Car3D>();
     sinceUpdate: number = 0;     // Milliseconds since the cars got new positions
     trafficLights = new Map<string, AgentInfo>();
+    stoplights = new Map<string, Object3DProgram>();   // 3D model of each traffic light
     statsElement: HTMLElement | null = document.getElementById('stats');
 
     constructor(gl: WebGL2RenderingContext) {
@@ -147,6 +161,11 @@ class TrafficScene extends Scene {
         const stoplightLoader = new ObjLoader();
         stoplightLoader.loadMtl(stoplightMtl);
         this.addObject('stoplight', 'phong', stoplightLoader.loadObj(stoplightObj), [1, 1, 1, 1]);
+
+        // Small sphere that glows over the bulb that is on
+        const sphere = new ObjLoader().loadObj(sphereObj);
+        sphere.a_color.data = sphere.a_color.data.map(() => 1);
+        this.addObject('bulb', 'phong', sphere, [0, 0, 0, 1]);  // Black: only its glow is seen
 
         // The car uses the colors of its MTL file (object color white)
         const carLoader = new ObjLoader();
@@ -223,6 +242,8 @@ class TrafficScene extends Scene {
             stoplight.transforms.s = { x: 0.5, y: 0.5, z: 0.5 };
             stoplight.transforms.rr.y = LIGHT_ROTATION[light.direction ?? 'Up'];
             this.trafficLights.set(light.id, light);
+            this.stoplights.set(light.id, stoplight);
+            this.duplicateObject(`bulb_${light.id}`, 'bulb');
         }
     }
 
@@ -254,7 +275,8 @@ class TrafficScene extends Scene {
     /*
      * Draws the object with the given name using an already built world matrix.
      */
-    drawWithMatrix(name: string, world: Mat4, viewProjectionMatrix: Mat4): void {
+    drawWithMatrix(name: string, world: Mat4, viewProjectionMatrix: Mat4,
+                   emissive: number[] = [0, 0, 0, 0]): void {
         const object = this.getObject(name);
 
         const uniforms = {
@@ -265,9 +287,48 @@ class TrafficScene extends Scene {
             u_diffuseColor: object.color,
             u_specularColor: object.color,
             u_shininess: object.shininess,
+            u_emissive: emissive,
         };
 
         this.drawObject(name, uniforms);
+    }
+
+    /*
+     * Position and color of the point light of every traffic light,
+     * green or red according to its state, for the shader.
+     */
+    trafficLightUniforms() {
+        const positions: number[] = [];
+        const colors: number[] = [];
+        for (const [id, light] of this.trafficLights) {
+            const stoplight = this.stoplights.get(id)!;
+            positions.push(stoplight.transforms.t.x, TRAFFIC_LIGHT_HEIGHT, stoplight.transforms.t.z);
+            colors.push(...(light.state ? GREEN_LIGHT : RED_LIGHT));
+        }
+        return {
+            u_trafficLightPosition: positions,
+            u_trafficLightColor: colors,
+            u_constant: 1.0,
+            u_linear: 0.7,
+            u_quadratic: 1.2,
+            u_range: 2.5,
+        };
+    }
+
+    /*
+     * Draws the bulb that is on over each traffic light. It is a child of the
+     * stoplight model:  Bulb = Stoplight * T(bulb position) * S(size)
+     */
+    renderBulbs(viewProjectionMatrix: Mat4): void {
+        for (const [id, light] of this.trafficLights) {
+            const stoplightMatrix = this.worldMatrix(this.stoplights.get(id)!);
+            const bulb = light.state ? GREEN_BULB : RED_BULB;
+            let bulbMatrix: Mat4 = M4.scale(V3.create(0.08, 0.08, 0.08));
+            bulbMatrix = M4.multiply(M4.translation(V3.create(...bulb)), bulbMatrix);
+            bulbMatrix = M4.multiply(stoplightMatrix, bulbMatrix);
+            const glow = light.state ? [0.1, 1.0, 0.3, 1] : [1.0, 0.1, 0.1, 1];
+            this.drawWithMatrix(`bulb_${id}`, bulbMatrix, viewProjectionMatrix, glow);
+        }
     }
 
     /*
@@ -382,6 +443,7 @@ class TrafficScene extends Scene {
             u_specularLight: this.getLight('sun').specular,
             u_lightWorldPosition: this.getLight('sun').posArray,
             u_viewWorldPosition: this.camera.posArray,
+            ...this.trafficLightUniforms(),
         };
         for (const [_name, program] of this.programs) {
             gl.useProgram(program.program);
@@ -392,6 +454,7 @@ class TrafficScene extends Scene {
             this.prepareObject(cityObject, viewProjectionMatrix);
         }
         this.renderCars(viewProjectionMatrix, deltaTime);
+        this.renderBulbs(viewProjectionMatrix);
 
         // Advance the simulation after the elapsed time
         this.elapsed += deltaTime;
