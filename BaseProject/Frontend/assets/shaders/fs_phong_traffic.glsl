@@ -6,6 +6,21 @@ in vec3 v_surfaceToLight;
 in vec3 v_surfaceToView;
 // TRAFFIC: color of the vertex (from the MTL file, white if the model has none)
 in vec4 v_color;
+// TRAFFIC: world position of the surface
+in vec3 v_worldPosition;
+
+// TRAFFIC: one point light for each traffic light (green or red)
+const int NUM_TRAFFIC_LIGHTS = 48;
+uniform vec3 u_trafficLightPosition[NUM_TRAFFIC_LIGHTS];
+uniform vec4 u_trafficLightColor[NUM_TRAFFIC_LIGHTS];
+// TRAFFIC: attenuation, so each traffic light only lights its surroundings
+uniform float u_constant;
+uniform float u_linear;
+uniform float u_quadratic;
+// TRAFFIC: distance after which a traffic light does not light anymore
+uniform float u_range;
+// TRAFFIC: light emitted by the surface itself (the bulb that is on)
+uniform vec4 u_emissive;
 
 // Scene uniforms (from Light3D)
 uniform vec4 u_ambientLight;
@@ -64,5 +79,19 @@ void main() {
     //         same light: combine them into the color of the fragment.
     // PLACEHOLDER: replace me (an unlit gray cube is rendered until you do)
     outColor = ambientColor + diffuseColor + specularColor;
+
+    // TRAFFIC: diffuse term of each traffic light, with attenuation
+    for (int i = 0; i < NUM_TRAFFIC_LIGHTS; i++) {
+        vec3 surfToTrafficLight = u_trafficLightPosition[i] - v_worldPosition;
+        float distance = length(surfToTrafficLight);
+        float attenuation = 1.0 / (u_constant + u_linear * distance + u_quadratic * distance * distance);
+        attenuation *= max(1.0 - distance / u_range, 0.0);
+        float trafficDiffuse = max(dot(normal, normalize(surfToTrafficLight)), 0.0);
+        outColor += trafficDiffuse * attenuation * u_trafficLightColor[i] * u_diffuseColor * v_color;
+    }
+
+    // TRAFFIC: the bulb that is on glows with its own color
+    outColor += u_emissive;
+    outColor.a = 1.0;
 
 }
