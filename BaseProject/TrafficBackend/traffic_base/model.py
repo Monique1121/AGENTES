@@ -2,7 +2,17 @@ from mesa import Model
 from mesa.discrete_space import OrthogonalMooreGrid
 from .agent import *
 import json
+import numpy
 
+MOVES = {"Up": (0, 1),
+         "Down": (0, -1),
+         "Left": (-1, 0),
+         "Right": (1, 0)}
+
+OPPOSITE = {"Up": "Down",
+            "Down": "Up",
+            "Left": "Right",
+            "Right": "Left"}
 
 class CityModel(Model):
     """
@@ -59,11 +69,37 @@ class CityModel(Model):
 
         for light in self.traffic_lights:
             light.direction = light_direction(light)
+        self.S = self.build_S()
         self.running = True
 
     def step(self):
         """Advance the model by one step."""
         self.agents.shuffle_do("step")
+
+    def build_S(self):
+        n = self.width * self.height
+        S = numpy.zeros((n, n))
+
+        for cell in self.grid.all_cells:
+            d = get_direction(cell)
+            if d is None:
+                continue
+            u = numpy.ravel_multi_index(cell.coordinate, (self.width, self.height))
+
+            for m in MOVES:
+                if m == OPPOSITE[d]:
+                    continue
+                if MOVES[m] not in cell.connections:
+                    continue
+                v_cell = cell.connections[MOVES[m]]
+                v = numpy.ravel_multi_index(v_cell.coordinate, (self.width, self.height))
+                if any(isinstance(a, Destination) for a in v_cell.agents):
+                    S[u, v] = 1
+                v_dir = get_direction(v_cell)
+                if v_dir is not None and v_dir != OPPOSITE[m]:
+                    S[u, v] = 1
+
+        return S
 
 def get_road(cell):
     for agent in cell.agents:
@@ -84,3 +120,9 @@ def light_direction(light):
             road = get_road(light.cell.connections[offset])
             if road is not None and road.direction in ["Up", "Down"]:
                 return road.direction
+
+def get_direction(cell):
+    for agent in cell.agents:
+        if isinstance(agent, Road) or isinstance(agent, Traffic_Light):
+            return agent.direction
+    return None
