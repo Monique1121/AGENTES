@@ -13,12 +13,33 @@ class Car(CellAgent):
         """
         super().__init__(model)
         self.cell = cell
+        self.destination = None
+        self.route = []
+        self.direction = "Left"
 
     def step(self):
         """ 
         Determines the new direction it will take, and then moves
         """
-        pass
+        if len(self.route) == 0:
+            return
+
+        siguiente = self.route[0]
+
+        if any(isinstance(a, Car) for a in siguiente.agents):
+            return
+
+        for a in siguiente.agents:
+            if isinstance(a, Traffic_Light) and a.state == False:
+                return
+
+        self.cell = siguiente
+        self.route.pop(0)
+        for a in self.cell.agents:
+            if isinstance(a, Road) or isinstance(a, Traffic_Light):
+                self.direction = a.direction
+        if len(self.route) == 0:
+            self.remove()
 
 class Traffic_Light(FixedAgent):
     """
@@ -37,6 +58,7 @@ class Traffic_Light(FixedAgent):
         self.cell = cell
         self.state = state
         self.timeToChange = timeToChange
+        self.direction = None
 
     def step(self):
         """ 

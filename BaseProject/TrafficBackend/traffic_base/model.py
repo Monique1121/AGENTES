@@ -57,8 +57,30 @@ class CityModel(Model):
                     elif col == "D":
                         agent = Destination(self, cell)
 
+        for light in self.traffic_lights:
+            light.direction = light_direction(light)
         self.running = True
 
     def step(self):
         """Advance the model by one step."""
         self.agents.shuffle_do("step")
+
+def get_road(cell):
+    for agent in cell.agents:
+        if isinstance(agent, Road):
+            return agent
+    return None
+
+def light_direction(light):
+
+    for offset in [(-1, 0), (1, 0)]:
+        if offset in light.cell.connections:
+            road = get_road(light.cell.connections[offset])
+            if road is not None and road.direction in ["Left", "Right"]:
+                return road.direction
+
+    for offset in [(0, -1), (0, 1)]:
+        if offset in light.cell.connections:
+            road = get_road(light.cell.connections[offset])
+            if road is not None and road.direction in ["Up", "Down"]:
+                return road.direction
