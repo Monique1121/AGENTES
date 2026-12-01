@@ -31,6 +31,9 @@ class CityModel(Model):
         dataDictionary = json.load(open("city_files/mapDictionary.json"))
 
         self.num_agents = N
+        self.destinations = []
+        self.spawned = 0     # carros creados
+        self.arrived = 0
         self.traffic_lights = []
 
         # Load the map file. The map file is a text file where each character represents an agent.
@@ -66,15 +69,19 @@ class CityModel(Model):
 
                     elif col == "D":
                         agent = Destination(self, cell)
+                        self.destinations.append(agent)
 
         for light in self.traffic_lights:
             light.direction = light_direction(light)
         self.S = self.build_S()
         self.running = True
+        self.spawn_cars()
 
     def step(self):
         """Advance the model by one step."""
         self.agents.shuffle_do("step")
+        if self.steps % 10 == 0:
+            self.spawn_cars()
 
     def build_S(self):
         n = self.width * self.height
@@ -100,6 +107,35 @@ class CityModel(Model):
                     S[u, v] = 1
 
         return S
+    
+    def spawn_cars(self):
+        corners = [(0, 0), (self.width - 1, 0), (0, self.height - 1), (self.width - 1, self.height - 1)]
+        added = 0
+
+        for corner in corners:
+            cell = self.grid[corner]
+            if any(isinstance(a, Car) for a in cell.agents):                       # ¿ya hay un carro ahí? (igual que en agent.py)
+                continue
+
+            car = Car(self, cell)
+            start = numpy.ravel_multi_index(corner, (self.width, self.height))
+
+            path = []
+            while len(path) == 0:
+                destination = self.random.choice(self.destinations)
+                goal = numpy.ravel_multi_index(destination.cell.coordinate, (self.width, self.height))                # número de la celda del destino
+                path = a_star(self.S, start, goal, self.width, self.height)
+
+            car.destination = destination
+            car.route = []
+            for i in path[1:]:            # [1:] porque el primero es donde ya está
+                car.route.append(self.grid[numpy.unravel_index(i, (self.width, self.height))])     # convertir el número i en celda (paso 2)
+
+            added += 1
+            self.spawned += 1
+
+        if added == 0:
+            self.running = False
 
 def get_road(cell):
     for agent in cell.agents:
@@ -126,3 +162,48 @@ def get_direction(cell):
         if isinstance(agent, Road) or isinstance(agent, Traffic_Light):
             return agent.direction
     return None
+
+def a_star(S, start, goal, width, height):
+    n = S.shape[0]
+    INF = 1e9
+
+    # H: distancia Manhattan de cada celda a la meta
+    gx, gy = numpy.unravel_index(goal, (width, height))
+    H = []
+    for i in range(n):
+        x, y = numpy.unravel_index(i, (width, height))
+        H.append(abs(x - gx) + abs(y - gy))
+
+    g = [INF] * n
+    visited = [False] * n
+    parent = [-1] * n
+    g[start] = 0
+
+    while True:
+        # Escoger el nodo no visitado con menor g + H
+        u = -1
+        for i in range(n):
+            if not visited[i] and g[i] != INF:
+                if u == -1 or g[i] + H[i] < g[u] + H[u]:
+                    u = i
+
+        if u == -1:
+            return []          # no hay camino
+        if u == goal:
+            break
+        visited[u] = True
+
+        # Actualizar vecinos
+        for v in range(n):
+            if S[u, v] == 1 and g[u] + 1 < g[v]:
+                g[v] = g[u] + 1
+                parent[v] = u
+
+    # Reconstruir el camino con parent
+    path = []
+    x = goal
+    while x != -1:
+        path.append(x)
+        x = parent[x]
+    path.reverse()
+    return path

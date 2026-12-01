@@ -39,6 +39,7 @@ class Car(CellAgent):
             if isinstance(a, Road) or isinstance(a, Traffic_Light):
                 self.direction = a.direction
         if len(self.route) == 0:
+            self.model.arrived += 1
             self.remove()
 
 class Traffic_Light(FixedAgent):
