@@ -18,6 +18,7 @@ out vec3 v_surfaceToLight;
 out vec3 v_surfaceToView;
 // TRAFFIC: send the vertex color to the fragment shader
 out vec4 v_color;
+out vec3 v_worldPosition;
 
 void main() {
     // Transform the position of the vertices
@@ -39,4 +40,6 @@ void main() {
 
     // TRAFFIC: pass the color of the vertex
     v_color = a_color;
+
+    v_worldPosition = surfaceWorldPosition;  
 }

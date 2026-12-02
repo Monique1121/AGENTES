@@ -22,6 +22,10 @@ uniform float u_shininess;
 
 out vec4 outColor;
 
+in vec3 v_worldPosition;
+uniform vec3 u_trafficLightPosition[48];
+uniform vec4 u_trafficLightColor[48];
+
 void main() {
     // v_normal must be normalized because the GPU interpolates the
     // per-vertex value for every fragment.
@@ -66,6 +70,14 @@ void main() {
     //         same light: combine them into the color of the fragment.
     // PLACEHOLDER: replace me (an unlit gray cube is rendered until you do)
     outColor = ambientColor + diffuseColor + specularColor;
+
+    for (int i = 0; i < 48; i++) {
+        vec3 toLight = u_trafficLightPosition[i] - v_worldPosition;
+        float distancia = length(toLight);
+        float intensidad = max(dot(normal, normalize(toLight)), 0.0);
+        float atenuacion = 1.0 / (1.0 + 3.0 * distancia * distancia);
+        outColor += intensidad * atenuacion * u_trafficLightColor[i] * u_diffuseColor * v_color;
+    }
 
     // TRAFFIC: the bulb that is on glows with its own color
     outColor += u_emissive;

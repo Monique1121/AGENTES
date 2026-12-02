@@ -288,6 +288,28 @@ class TrafficScene extends Scene {
     }
 
     /*
+     * Position and color of the light of each traffic light, for the shader.
+     * Green if the traffic light is green, red if it is red.
+     */
+    trafficLightUniforms() {
+        const positions: number[] = [];
+        const colors: number[] = [];
+        for (const [id, light] of this.trafficLights) {
+            const stoplight = this.stoplights.get(id)!;
+            positions.push(stoplight.transforms.t.x, 1.0, stoplight.transforms.t.z);
+            if (light.state) {
+                colors.push(0.0, 1.0, 0.2, 1.0);      // Green
+            } else {
+                colors.push(1.0, 0.0, 0.0, 1.0);      // Red
+            }
+        }
+        return {
+            u_trafficLightPosition: positions,
+            u_trafficLightColor: colors,
+        };
+    }
+
+    /*
      * Draws the bulb that is on over each traffic light. It is a child of the
      * stoplight model:  Bulb = Stoplight * T(bulb position) * S(size)
      */
@@ -415,6 +437,7 @@ class TrafficScene extends Scene {
             u_specularLight: this.getLight('sun').specular,
             u_lightWorldPosition: this.getLight('sun').posArray,
             u_viewWorldPosition: this.camera.posArray,
+            ...this.trafficLightUniforms(),
         };
         for (const [_name, program] of this.programs) {
             gl.useProgram(program.program);
