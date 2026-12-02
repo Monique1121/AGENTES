@@ -84,7 +84,10 @@ interface Car3D {
     from: [number, number];       // Position (x, z) at the previous step
     to: [number, number];         // Position (x, z) at the current step
     current: [number, number];    // Interpolated position drawn this frame
-    angle: number;                // Rotation of the car (depends on its direction)
+    // angle: number;                // Rotation of the car (depends on its direction)
+    angleFrom: number;            // Rotation at the previous step
+    angleTo: number;              // Rotation at the current step
+    angle: number;                // Rotation drawn this frame
 }
 
 // ------------------------------------------------------- traffic lights
@@ -325,13 +328,24 @@ class TrafficScene extends Scene {
                 this.cars.set(info.id, {
                     body, wheels,
                     from: [x, z], to: [x, z], current: [x, z],
-                    angle: angle,
+                    angleFrom: angle, angleTo: angle, angle: angle, // Cambio
                 });
             } else {
                 // Existing car: it goes from where it is drawn now to the new cell
                 car.from = car.current;
                 car.to = [x, z];
-                car.angle = angle;
+
+                // The car turns from the angle it has now to the new one
+                car.angleFrom = car.angle;
+                let diferencia = angle - car.angle;
+                // Take the short turn (90 degrees instead of 270)
+                if (diferencia > Math.PI) {
+                    diferencia = diferencia - 2 * Math.PI;
+                }
+                if (diferencia < -Math.PI) {
+                    diferencia = diferencia + 2 * Math.PI;
+                }
+                car.angleTo = car.angle + diferencia;
             }
         }
 
@@ -361,6 +375,7 @@ class TrafficScene extends Scene {
             const x = car.from[0] + (car.to[0] - car.from[0]) * t;
             const z = car.from[1] + (car.to[1] - car.from[1]) * t;
             car.current = [x, z];
+            car.angle = car.angleFrom + (car.angleTo - car.angleFrom) * t;
 
             // Matrix of the car
             let carMatrix: Mat4 = M4.identity();
