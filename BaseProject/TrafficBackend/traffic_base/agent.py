@@ -15,7 +15,9 @@ class Car(CellAgent):
         self.cell = cell
         self.destination = None
         self.route = []
-        self.direction = "Left"
+        for a in self.cell.agents:
+            if isinstance(a, Road) or isinstance(a, Traffic_Light):
+                self.direction = a.direction
 
     def step(self):
         """ 
