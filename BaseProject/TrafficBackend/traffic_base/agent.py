@@ -1,4 +1,5 @@
 from mesa.discrete_space import CellAgent, FixedAgent
+PACIENCIA = 3
 
 class Car(CellAgent):
     """
@@ -15,6 +16,8 @@ class Car(CellAgent):
         self.cell = cell
         self.destination = None
         self.route = []
+        self.direction = "Left"
+        self.waiting = 0
         for a in self.cell.agents:
             if isinstance(a, Road) or isinstance(a, Traffic_Light):
                 self.direction = a.direction
@@ -29,12 +32,19 @@ class Car(CellAgent):
         siguiente = self.route[0]
 
         if any(isinstance(a, Car) for a in siguiente.agents):
+            self.waiting += 1
+            if self.waiting >= PACIENCIA:
+                nueva = self.model.find_route(self.cell, self.destination, True)
+                if len(nueva) > 0:
+                    self.route = nueva
+                self.waiting = 0
             return
 
         for a in siguiente.agents:
             if isinstance(a, Traffic_Light) and a.state == False:
                 return
 
+        self.waiting = 0
         self.cell = siguiente
         self.route.pop(0)
         for a in self.cell.agents:

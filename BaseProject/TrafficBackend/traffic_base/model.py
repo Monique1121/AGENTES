@@ -137,6 +137,22 @@ class CityModel(Model):
         if added == 0:
             self.running = False
 
+        def find_route(self, cell, destination, avoid_traffic=False):
+            start = numpy.ravel_multi_index(cell.coordinate, (self.width, self.height))
+            goal = numpy.ravel_multi_index(destination.cell.coordinate, (self.width, self.height))
+
+            ocupadas = []
+            if avoid_traffic:
+                for car in self.agents_by_type.get(Car, []):
+                    ocupadas.append(numpy.ravel_multi_index(car.cell.coordinate, (self.width, self.height)))
+
+            path = a_star(self.S, start, goal, self.width, self.height, ocupadas)
+
+            route = []
+            for i in path[1:]:
+                route.append(self.grid[numpy.unravel_index(i, (self.width, self.height))])
+            return route
+
 def get_road(cell):
     for agent in cell.agents:
         if isinstance(agent, Road):
@@ -163,7 +179,7 @@ def get_direction(cell):
             return agent.direction
     return None
 
-def a_star(S, start, goal, width, height):
+def a_star(S, start, goal, width, height, ocupadas=[]):
     n = S.shape[0]
     INF = 1e9
 
@@ -195,9 +211,13 @@ def a_star(S, start, goal, width, height):
 
         # Actualizar vecinos
         for v in range(n):
-            if S[u, v] == 1 and g[u] + 1 < g[v]:
-                g[v] = g[u] + 1
-                parent[v] = u
+            if S[u, v] == 1:
+                costo = 1
+                if v in ocupadas:          # celda con carro: cuesta más
+                    costo = 5
+                if g[u] + costo < g[v]:
+                    g[v] = g[u] + costo
+                    parent[v] = u
 
     # Reconstruir el camino con parent
     path = []
