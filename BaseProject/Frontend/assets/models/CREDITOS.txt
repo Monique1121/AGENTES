@@ -1,0 +1,53 @@
+Modelos 3D usados en la simulación
+==================================
+
+Todos los modelos se convirtieron a OBJ + MTL con colores planos (sin texturas),
+porque nuestro obj_loader solo lee colores Kd del archivo MTL.
+
+
+Edificios
+---------
+
+- kaykit_a ... kaykit_h:
+  "KayKit : City Builder Bits" (versión Free) por Kay Lousberg
+  https://kaylousberg.itch.io/city-builder-bits
+  Licencia CC0 (dominio público, crédito no obligatorio)
+
+- edificio_ladrillo:
+  "Lowpoly Urban Building" por AspectStudios
+  https://sketchfab.com/3d-models/lowpoly-urban-building-3477615ed8e8407fb72cf6b011a85921
+  Autor: https://sketchfab.com/AspectStudio
+  Licencia CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+- edificio_japones:
+  "PSX Japanese Apartment" por DeadFrame Studio
+  https://sketchfab.com/3d-models/psx-japanese-apartment-0a12452df55c4e3687759732c81a8437
+  Autor: https://sketchfab.com/DeadFrame
+  Licencia CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+- oxxo:
+  "OXXO" por jomalon
+  https://sketchfab.com/3d-models/oxxo-9d0922e427404811b5d7562ae0b0a5aa
+  Autor: https://sketchfab.com/estebancandiani
+  Licencia CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+
+Vehículos
+---------
+
+- carro_sedan, carro_taxi, carro_police, carro_hatchback, carro_stationwagon, llanta_kaykit:
+  "KayKit : City Builder Bits" (versión Free) por Kay Lousberg
+  https://kaylousberg.itch.io/city-builder-bits
+  Licencia CC0 (dominio público, crédito no obligatorio)
+  La carrocería se giró para que el frente quede en +X y las llantas son un modelo aparte.
+
+- truck, truck_wheel:
+  "Free Low Poly Vehicles Pack" por Rgsdev
+  Licencia CC0 (dominio público, crédito no obligatorio)
+
+
+Cambios hechos a los modelos con licencia CC BY 4.0
+---------------------------------------------------
+Se convirtieron de glTF a OBJ, se cambiaron las texturas por colores planos,
+se escalaron para medir una celda y se duplicaron sus caras para que se vean
+desde los dos lados.
