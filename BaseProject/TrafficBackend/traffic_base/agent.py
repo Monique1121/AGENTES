@@ -1,5 +1,8 @@
 from mesa.discrete_space import CellAgent, FixedAgent
 PACIENCIA = 3
+PROB_PASARSE_ALTO = 0.2
+# Nombre de cada movimiento
+MOVES_NOMBRE = {(0, 1): "Up", (0, -1): "Down", (-1, 0): "Left", (1, 0): "Right"}
 
 class Car(CellAgent):
     """
@@ -15,6 +18,7 @@ class Car(CellAgent):
         super().__init__(model)
         self.cell = cell
         self.destination = None
+        self.goal = None
         self.route = []
         self.direction = "Left"
         self.waiting = 0
@@ -34,25 +38,55 @@ class Car(CellAgent):
         if any(isinstance(a, Car) for a in siguiente.agents):
             self.waiting += 1
             if self.waiting >= PACIENCIA:
-                nueva = self.model.find_route(self.cell, self.destination, True)
+                nueva = self.model.find_route(self.cell, self.goal, True)
                 if len(nueva) > 0:
                     self.route = nueva
                 self.waiting = 0
             return
 
         for a in siguiente.agents:
-            if isinstance(a, Traffic_Light) and a.state == False:
+            if isinstance(a, Traffic_Light) and a.state == False and not self.se_pasa_el_alto():
                 return
 
+        x0, y0 = self.cell.coordinate
+        x1, y1 = siguiente.coordinate
+        movimiento = MOVES_NOMBRE[(x1 - x0, y1 - y0)]
+        
         self.waiting = 0
         self.cell = siguiente
         self.route.pop(0)
         for a in self.cell.agents:
             if isinstance(a, Road) or isinstance(a, Traffic_Light):
-                self.direction = a.direction
+                if a.direction != self.direction:
+                    self.direction = movimiento
+
         if len(self.route) == 0:
-            self.model.arrived += 1
-            self.remove()
+            self.arrive()
+
+    def arrive(self):
+        self.model.arrived += 1
+        self.remove()
+
+    def se_pasa_el_alto(self):
+        return False
+
+class Truck(Car):
+    """
+    Truck that visits its stops in a loop and never leaves the city.
+    """
+    def __init__(self, model, cell, stops):
+        super().__init__(model, cell)
+        self.stops = stops
+        self.next_stop = 0 
+
+    def arrive(self):
+        # Pasar a la siguiente parada; si era la última, regresa a la primera
+        self.next_stop = (self.next_stop + 1) % len(self.stops)
+        self.goal = self.stops[self.next_stop]
+        self.route = self.model.find_route(self.cell, self.goal, False, True)
+
+    def se_pasa_el_alto(self):
+        return self.random.random() < PROB_PASARSE_ALTO
 
 class Traffic_Light(FixedAgent):
     """

@@ -3,6 +3,10 @@ from mesa.discrete_space import OrthogonalMooreGrid
 from .agent import *
 import json
 import numpy
+import random
+
+NUM_TRUCKS = 3        # camiones en la ciudad
+NUM_STOPS = 3       # paradas de cada camión
 
 MOVES = {"Up": (0, 1),
          "Down": (0, -1),
@@ -75,6 +79,7 @@ class CityModel(Model):
             light.direction = light_direction(light)
         self.S = self.build_S()
         self.running = True
+        self.spawn_trucks()
         self.spawn_cars()
 
     def step(self):
@@ -86,6 +91,7 @@ class CityModel(Model):
     def build_S(self):
         n = self.width * self.height
         S = numpy.zeros((n, n))
+        D = numpy.zeros((n, n))
 
         for cell in self.grid.all_cells:
             d = get_direction(cell)
@@ -106,6 +112,13 @@ class CityModel(Model):
                 if v_dir is not None and v_dir != OPPOSITE[m]:
                     S[u, v] = 1
 
+                if S[u, v] == 1:
+                    if m == d:
+                        D[u, v] = 1
+                    else:
+                        D[u, v] = 3
+
+        self.D = D
         return S
     
     def spawn_cars(self):
@@ -124,9 +137,9 @@ class CityModel(Model):
             while len(path) == 0:
                 destination = self.random.choice(self.destinations)
                 goal = numpy.ravel_multi_index(destination.cell.coordinate, (self.width, self.height))                # número de la celda del destino
-                path = a_star(self.S, start, goal, self.width, self.height)
+                path = a_star(self.S, self.D, start, goal, self.width, self.height)
 
-            car.destination = destination
+            car.goal = destination.cell
             car.route = []
             for i in path[1:]:            # [1:] porque el primero es donde ya está
                 car.route.append(self.grid[numpy.unravel_index(i, (self.width, self.height))])     # convertir el número i en celda (paso 2)
@@ -137,21 +150,41 @@ class CityModel(Model):
         if added == 0:
             self.running = False
 
-    def find_route(self, cell, destination, avoid_traffic=False):
+    def find_route(self, cell, goal_cell, avoid_traffic=False, aleatorio=False):
         start = numpy.ravel_multi_index(cell.coordinate, (self.width, self.height))
-        goal = numpy.ravel_multi_index(destination.cell.coordinate, (self.width, self.height))
+        goal = numpy.ravel_multi_index(goal_cell.coordinate, (self.width, self.height))
 
         ocupadas = []
         if avoid_traffic:
-            for car in self.agents_by_type.get(Car, []):
-                ocupadas.append(numpy.ravel_multi_index(car.cell.coordinate, (self.width, self.height)))
+            for a in self.agents:
+                if isinstance(a, Car):          # carros y camiones (Truck hereda de Car)
+                    ocupadas.append(numpy.ravel_multi_index(a.cell.coordinate, (self.width, self.height)))
 
-        path = a_star(self.S, start, goal, self.width, self.height, ocupadas)
+        path = a_star(self.S, self.D, start, goal, self.width, self.height, ocupadas, aleatorio)
+        # (lo demás igual)
 
-        route = []
-        for i in path[1:]:
+        route = []                                        # ← estas 4 líneas
+        for i in path[1:]:                                #   tienen que estar
             route.append(self.grid[numpy.unravel_index(i, (self.width, self.height))])
         return route
+
+    def stop_in_front(self, destination):
+        # La parada es la calle que entra al destino (la que tiene un 1 hacia él en S)
+        d = numpy.ravel_multi_index(destination.cell.coordinate, (self.width, self.height))
+        u = numpy.nonzero(self.S[:, d])[0][0]
+        return self.grid[numpy.unravel_index(u, (self.width, self.height))]
+
+    def spawn_trucks(self):
+        # Cada camión tiene NUM_STOPS destinos distintos, sin repetir entre camiones
+        elegidos = self.random.sample(self.destinations, NUM_TRUCKS * NUM_STOPS)
+        for t in range(NUM_TRUCKS):
+            stops = []
+            for d in elegidos[t * NUM_STOPS:(t + 1) * NUM_STOPS]:
+                stops.append(self.stop_in_front(d))
+
+            # Nace en su primera parada y sale hacia la segunda
+            truck = Truck(self, stops[0], stops)
+            truck.arrive()
 
 def get_road(cell):
     for agent in cell.agents:
@@ -179,7 +212,7 @@ def get_direction(cell):
             return agent.direction
     return None
 
-def a_star(S, start, goal, width, height, ocupadas=[]):
+def a_star(S, D, start, goal, width, height, ocupadas=[], aleatorio=False):
     n = S.shape[0]
     INF = 1e9
 
@@ -212,7 +245,9 @@ def a_star(S, start, goal, width, height, ocupadas=[]):
         # Actualizar vecinos
         for v in range(n):
             if S[u, v] == 1:
-                costo = 1
+                costo = D[u, v]
+                if aleatorio:
+                    costo = D[u, v] + random.random() * 0.5
                 if v in ocupadas:          # celda con carro: cuesta más
                     costo = 5
                 if g[u] + costo < g[v]:

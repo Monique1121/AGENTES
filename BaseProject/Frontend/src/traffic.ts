@@ -27,7 +27,7 @@ import { ObjLoader } from '../libs/obj_loader.ts';
 
 // Functions for the communication with the traffic server
 import { type AgentInfo, initTrafficModel, getCity,
-         getTrafficLights, getCars, updateModel, getStats } from './traffic_api.ts';
+         getTrafficLights, getCars, getTrucks, updateModel, getStats } from './traffic_api.ts';
 
 // Phong shaders (based on the Phong activity, 07_phong_activity)
 import vsPhongGLSL from '../assets/shaders/vs_phong_traffic.glsl?raw';
@@ -40,6 +40,11 @@ import stoplightMtl from '../assets/models/stoplight_1.mtl?raw';
 import carObj from '../assets/models/car-2024-301.obj?raw';
 import carMtl from '../assets/models/car-2024-301.mtl?raw';
 import wheelObj from '../assets/models/wheel.obj?raw';
+// Truck: Free Low Poly Vehicles Pack by Rgsdev (CC0), converted to OBJ
+import truckObj from '../assets/models/truck.obj?raw';
+import truckMtl from '../assets/models/truck.mtl?raw';
+import truckWheelObj from '../assets/models/truck_wheel.obj?raw';
+import truckWheelMtl from '../assets/models/truck_wheel.mtl?raw';
 import sphereObj from '../assets/models/sphere_flat.obj?raw';
 
 // Rotation (radians, around Y) so the traffic light faces the cars that
@@ -77,6 +82,30 @@ const WHEEL_OFFSETS: [number, number, number][] = [
 // Size of the wheel in car model units (the wheel model has radius 1)
 const WHEEL_SIZE = 0.9;
 
+// How each kind of vehicle is drawn: its model, its size and its wheels
+interface VehicleType {
+    template: string;                          // Model of the body
+    wheel: string;                             // Model of the wheels
+    scale: number;                             // Size of the body
+    wheelOffsets: [number, number, number][];  // Position of each wheel (model units)
+    wheelSize: [number, number, number];       // Size of the wheel model
+}
+
+const CAR_TYPE: VehicleType = {
+    template: 'car', wheel: 'wheel', scale: CAR_SCALE,
+    wheelOffsets: WHEEL_OFFSETS, wheelSize: [1.6, WHEEL_SIZE, WHEEL_SIZE],
+};
+
+// The truck model measures 5.4 units long; scaled to ~1 cell. It has 6 wheels.
+const TRUCK_TYPE: VehicleType = {
+    template: 'truck', wheel: 'truck_wheel', scale: 0.18,
+    wheelOffsets: [
+        [ 1.807, 0.4, -1.238], [-1.007, 0.4, -1.238], [-2.147, 0.4, -1.238],
+        [ 1.807, 0.4,  1.238], [-1.007, 0.4,  1.238], [-2.147, 0.4,  1.238],
+    ],
+    wheelSize: [0.411, 0.411, 0.411],
+};
+
 // A car in the scene: its body, its 4 wheels and the data to animate it
 interface Car3D {
     body: string;                 // Name of the body object in the scene
@@ -84,7 +113,7 @@ interface Car3D {
     from: [number, number];       // Position (x, z) at the previous step
     to: [number, number];         // Position (x, z) at the current step
     current: [number, number];    // Interpolated position drawn this frame
-    // angle: number;                // Rotation of the car (depends on its direction)
+    type: VehicleType;            // Car or truck (model, size and wheels)
     angleFrom: number;            // Rotation at the previous step
     angleTo: number;              // Rotation at the current step
     angle: number;                // Rotation drawn this frame
@@ -119,6 +148,7 @@ class TrafficScene extends Scene {
 
     city: CityObject[] = [];
     cars = new Map<string, Car3D>();
+    trucks = new Map<string, Car3D>();
     sinceUpdate: number = 0;     // Milliseconds since the cars got new positions
     trafficLights = new Map<string, AgentInfo>();
     stoplights = new Map<string, Object3DProgram>();   // 3D model of each traffic light
@@ -165,6 +195,13 @@ class TrafficScene extends Scene {
         const carLoader = new ObjLoader();
         carLoader.loadMtl(carMtl);
         this.addObject('car', 'phong', carLoader.loadObj(carObj), [1, 1, 1, 1]);
+        // Truck and its wheels use the colors of their MTL files
+        const truckLoader = new ObjLoader();
+        truckLoader.loadMtl(truckMtl);
+        this.addObject('truck', 'phong', truckLoader.loadObj(truckObj), [1, 1, 1, 1]);
+        const truckWheelLoader = new ObjLoader();
+        truckWheelLoader.loadMtl(truckWheelMtl);
+        this.addObject('truck_wheel', 'phong', truckWheelLoader.loadObj(truckWheelObj), [1, 1, 1, 1]);
 
         // The wheel has no MTL file: white vertices and a dark object color
         const wheel = new ObjLoader().loadObj(wheelObj);
@@ -329,26 +366,27 @@ class TrafficScene extends Scene {
      * Receives the new positions of the cars from the server.
      * New cars get a body and 4 wheels; cars that arrived are removed.
      */
-    updateCars(carsInfo: AgentInfo[]): void {
+    updateCars(carsInfo: AgentInfo[], vehicles: Map<string, Car3D> = this.cars,
+               type: VehicleType = CAR_TYPE): void {
         const seen = new Set<string>();
 
         for (const info of carsInfo) {
             seen.add(info.id);
             const [x, z] = this.toWorld(info);
             const angle = CAR_ANGLE[info.direction ?? 'Right'];
-            const car = this.cars.get(info.id);
+            const car = vehicles.get(info.id);
 
             if (car === undefined) {
                 // New car: duplicate the car and wheel templates
-                const body = `car_${info.id}`;
-                this.duplicateObject(body, 'car').shininess = 60;
-                const wheels = WHEEL_OFFSETS.map((_offset, i) => {
-                    const name = `wheel_${info.id}_${i}`;
-                    this.duplicateObject(name, 'wheel').shininess = 10;
+                const body = `${type.template}_${info.id}`;
+                this.duplicateObject(body, type.template).shininess = 60;
+                const wheels = type.wheelOffsets.map((_offset, i) => {
+                    const name = `wheel_${type.template}_${info.id}_${i}`;
+                    this.duplicateObject(name, type.wheel).shininess = 10;
                     return name;
                 });
-                this.cars.set(info.id, {
-                    body, wheels,
+                vehicles.set(info.id, {
+                    body, wheels, type,
                     from: [x, z], to: [x, z], current: [x, z],
                     angleFrom: angle, angleTo: angle, angle: angle, // Cambio
                 });
@@ -357,14 +395,27 @@ class TrafficScene extends Scene {
                 car.from = car.current;
                 car.to = [x, z];
 
+                // If it moved to the side (lane change), it leans 45 degrees
+                // towards the new lane instead of sliding sideways
+                let target = angle;
+                const dx = x - car.from[0];
+                const dz = z - car.from[1];
+                const forwardX = Math.cos(angle);
+                const forwardZ = -Math.sin(angle);
+                // > 0: it moved to its left, < 0: to its right
+                const sideways = dx * forwardZ - dz * forwardX;
+                if (Math.abs(sideways) > 0.5) {
+                    target = angle + (sideways > 0 ? Math.PI / 4 : -Math.PI / 4);
+                }
+
                 // The car turns from the angle it has now to the new one
                 car.angleFrom = car.angle;
-                let diferencia = angle - car.angle;
+                let diferencia = target - car.angle;
                 // Take the short turn (90 degrees instead of 270)
-                if (diferencia > Math.PI) {
+                while (diferencia > Math.PI) {
                     diferencia = diferencia - 2 * Math.PI;
                 }
-                if (diferencia < -Math.PI) {
+                while (diferencia < -Math.PI) {
                     diferencia = diferencia + 2 * Math.PI;
                 }
                 car.angleTo = car.angle + diferencia;
@@ -372,9 +423,9 @@ class TrafficScene extends Scene {
         }
 
         // Cars that are no longer in the simulation reached their destination
-        for (const id of [...this.cars.keys()]) {
+        for (const id of [...vehicles.keys()]) {
             if (!seen.has(id)) {
-                this.cars.delete(id);
+                vehicles.delete(id);
             }
         }
 
@@ -392,7 +443,8 @@ class TrafficScene extends Scene {
         // Fraction of the way between the previous and the current step
         const t = Math.min(1, this.sinceUpdate / this.settings.updateDelay);
 
-        for (const car of this.cars.values()) {
+        // Cars and trucks are drawn the same way, only their size changes
+        for (const car of [...this.cars.values(), ...this.trucks.values()]) {
             // Linear interpolation of the position
             const x = car.from[0] + (car.to[0] - car.from[0]) * t;
             const z = car.from[1] + (car.to[1] - car.from[1]) * t;
@@ -401,16 +453,20 @@ class TrafficScene extends Scene {
 
             // Matrix of the car
             let carMatrix: Mat4 = M4.identity();
-            carMatrix = M4.multiply(M4.scale(V3.create(CAR_SCALE, CAR_SCALE, CAR_SCALE)), carMatrix);
+            const s = car.type.scale;
+            carMatrix = M4.multiply(M4.scale(V3.create(s, s, s)), carMatrix);
             carMatrix = M4.multiply(M4.rotationY(car.angle), carMatrix);
             carMatrix = M4.multiply(M4.translation(V3.create(x, 0, z)), carMatrix);
             this.drawWithMatrix(car.body, carMatrix, viewProjectionMatrix);
 
             // Matrix of each wheel, relative to the car
             car.wheels.forEach((wheelName, i) => {
-                let wheelMatrix: Mat4 = M4.scale(V3.create(1.6, WHEEL_SIZE, WHEEL_SIZE));
-                wheelMatrix = M4.multiply(M4.rotationY(Math.PI / 2), wheelMatrix);
-                wheelMatrix = M4.multiply(M4.translation(V3.create(...WHEEL_OFFSETS[i])), wheelMatrix);
+                const offset = car.type.wheelOffsets[i];
+                // The rim looks outwards: wheels on the other side are turned around
+                const turn = offset[2] > 0 ? -Math.PI / 2 : Math.PI / 2;
+                let wheelMatrix: Mat4 = M4.scale(V3.create(...car.type.wheelSize));
+                wheelMatrix = M4.multiply(M4.rotationY(turn), wheelMatrix);
+                wheelMatrix = M4.multiply(M4.translation(V3.create(...offset)), wheelMatrix);
                 wheelMatrix = M4.multiply(carMatrix, wheelMatrix);
                 this.drawWithMatrix(wheelName, wheelMatrix, viewProjectionMatrix);
             });
@@ -466,7 +522,13 @@ class TrafficScene extends Scene {
     async step(): Promise<void> {
         try {
             this.running = await updateModel();
-            this.updateCars(await getCars());
+            // First ask the server for cars and trucks, then update both at once.
+            // If we updated the cars and then waited for the trucks, the trucks
+            // would be drawn one step behind for a moment (they jump back).
+            const carsInfo = await getCars();
+            const trucksInfo = await getTrucks();
+            this.updateCars(carsInfo);
+            this.updateCars(trucksInfo, this.trucks, TRUCK_TYPE);
             for (const light of await getTrafficLights()) {
                 this.trafficLights.set(light.id, light);
             }
@@ -521,6 +583,7 @@ async function main(): Promise<number> {
     scene.setupCity(width, height, city.roads, city.obstacles,
                     city.trafficLights, city.destinations);
     scene.updateCars(await getCars());
+    scene.updateCars(await getTrucks(), scene.trucks, TRUCK_TYPE);
 
     scene.setupUI();
     scene.draw(0);

@@ -225,14 +225,14 @@ def getCars():
             # Get the positions of the cars and return them to WebGL in JSON.json.t.
 
             carCells = cityModel.grid.all_cells.select(
-                lambda cell: any(isinstance(obj, Car) for obj in cell.agents)
+                lambda cell: any(isinstance(obj, Car) and not isinstance(obj, Truck) for obj in cell.agents)
             )
 
             agents = [
                 (cell.coordinate, agent)
                 for cell in carCells
                 for agent in cell.agents
-                if isinstance(agent, Car)
+                if isinstance(agent, Car) and not isinstance(agent, Truck)
             ]
 
             carPositions = [
@@ -245,6 +245,36 @@ def getCars():
             print(e)
             return jsonify({"message": "Error with car positions"}), 500
 
+# This route will be used to get the trucks and their direction
+@app.route("/getTrucks", methods=["GET"])
+@cross_origin()
+def getTrucks():
+    global cityModel
+
+    if request.method == "GET":
+        try:
+            # Get the positions of the trucks and return them to WebGL in JSON.json.t.
+
+            truckCells = cityModel.grid.all_cells.select(
+                lambda cell: any(isinstance(obj, Truck) for obj in cell.agents)
+            )
+
+            agents = [
+                (cell.coordinate, agent)
+                for cell in truckCells
+                for agent in cell.agents
+                if isinstance(agent, Truck)
+            ]
+
+            truckPositions = [
+                {"id": str(a.unique_id), "x": coordinate[0], "y": 1, "z": coordinate[1], "direction": a.direction}
+                for (coordinate, a) in agents
+            ]
+
+            return jsonify({"positions": truckPositions})
+        except Exception as e:
+            print(e)
+            return jsonify({"message": "Error with truck positions"}), 500
 
 # This route will be used to update the model
 @app.route("/update", methods=["GET"])

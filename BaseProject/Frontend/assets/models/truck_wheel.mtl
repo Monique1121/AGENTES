@@ -1,0 +1,16 @@
+newmtl tires
+Ns 100.0
+Ka 1.0 1.0 1.0
+Kd 0.0415 0.0 0.0
+Ks 0.4 0.4 0.4
+d 1.0
+illum 2
+
+newmtl wheels
+Ns 100.0
+Ka 1.0 1.0 1.0
+Kd 0.827 0.807 0.8991
+Ks 0.4 0.4 0.4
+d 1.0
+illum 2
+

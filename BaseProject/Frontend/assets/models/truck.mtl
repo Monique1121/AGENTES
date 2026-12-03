@@ -1,0 +1,48 @@
+newmtl body_dark_green
+Ns 100.0
+Ka 1.0 1.0 1.0
+Kd 0.0 0.351 0.1666
+Ks 0.4 0.4 0.4
+d 1.0
+illum 2
+
+newmtl windows
+Ns 100.0
+Ka 1.0 1.0 1.0
+Kd 0.3435 0.377 0.4676
+Ks 0.4 0.4 0.4
+d 1.0
+illum 2
+
+newmtl headlights
+Ns 100.0
+Ka 1.0 1.0 1.0
+Kd 0.827 0.807 0.8991
+Ks 0.4 0.4 0.4
+d 1.0
+illum 2
+
+newmtl body_black
+Ns 100.0
+Ka 1.0 1.0 1.0
+Kd 0.0415 0.0 0.0
+Ks 0.4 0.4 0.4
+d 1.0
+illum 2
+
+newmtl body_white
+Ns 100.0
+Ka 1.0 1.0 1.0
+Kd 1.0 0.9757 1.0
+Ks 0.4 0.4 0.4
+d 1.0
+illum 2
+
+newmtl rear_lights
+Ns 100.0
+Ka 1.0 1.0 1.0
+Kd 0.5984 0.0568 0.1457
+Ks 0.4 0.4 0.4
+d 1.0
+illum 2
+

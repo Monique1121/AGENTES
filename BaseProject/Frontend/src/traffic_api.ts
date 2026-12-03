@@ -97,6 +97,13 @@ export async function getCars(): Promise<AgentInfo[]> {
 }
 
 /*
+ * Retrieves the trucks with their position and direction.
+ */
+export async function getTrucks(): Promise<AgentInfo[]> {
+    return (await getJSON("getTrucks")).positions;
+}
+
+/*
  * Advances the simulation one step. Returns false if the simulation ended.
  */
 export async function updateModel(): Promise<boolean> {

@@ -40,7 +40,8 @@ export abstract class Scene {
     ) {
         this.gl = gl;
 
-        twgl.resizeCanvasToDisplaySize(gl.canvas as HTMLCanvasElement);
+        // twgl.resizeCanvasToDisplaySize(gl.canvas as HTMLCanvasElement);
+        twgl.resizeCanvasToDisplaySize(gl.canvas as HTMLCanvasElement, window.devicePixelRatio);
         gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
 
         for (const name of Object.keys(programSources)) {
