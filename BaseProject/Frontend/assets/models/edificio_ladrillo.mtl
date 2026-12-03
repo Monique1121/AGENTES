@@ -1,0 +1,168 @@
+newmtl edificio_ladrillo_0
+Ka 1.0 1.0 1.0
+Kd 0.3589 0.2809 0.2263
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_1
+Ka 1.0 1.0 1.0
+Kd 0.8228 0.7686 0.7019
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_2
+Ka 1.0 1.0 1.0
+Kd 0.4613 0.3150 0.2319
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_3
+Ka 1.0 1.0 1.0
+Kd 0.4600 0.3788 0.3182
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_4
+Ka 1.0 1.0 1.0
+Kd 0.5320 0.4541 0.3875
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_5
+Ka 1.0 1.0 1.0
+Kd 0.1689 0.1122 0.0749
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_6
+Ka 1.0 1.0 1.0
+Kd 0.6707 0.5897 0.5203
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_7
+Ka 1.0 1.0 1.0
+Kd 0.2640 0.1693 0.1106
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_8
+Ka 1.0 1.0 1.0
+Kd 0.1228 0.0643 0.0272
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_9
+Ka 1.0 1.0 1.0
+Kd 0.5530 0.3962 0.3070
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_10
+Ka 1.0 1.0 1.0
+Kd 0.5068 0.4174 0.3520
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_11
+Ka 1.0 1.0 1.0
+Kd 0.2309 0.1890 0.1553
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_12
+Ka 1.0 1.0 1.0
+Kd 0.4162 0.2866 0.2106
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_13
+Ka 1.0 1.0 1.0
+Kd 0.5311 0.3683 0.2759
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_14
+Ka 1.0 1.0 1.0
+Kd 0.2821 0.2215 0.1789
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_15
+Ka 1.0 1.0 1.0
+Kd 0.5636 0.4868 0.4185
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_16
+Ka 1.0 1.0 1.0
+Kd 0.4982 0.3445 0.2559
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_17
+Ka 1.0 1.0 1.0
+Kd 0.3965 0.3244 0.2729
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_18
+Ka 1.0 1.0 1.0
+Kd 0.4463 0.3514 0.2846
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_19
+Ka 1.0 1.0 1.0
+Kd 0.3413 0.2396 0.1811
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_20
+Ka 1.0 1.0 1.0
+Kd 0.3028 0.2760 0.2498
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_21
+Ka 1.0 1.0 1.0
+Kd 0.1975 0.1389 0.0987
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_22
+Ka 1.0 1.0 1.0
+Kd 0.7767 0.7022 0.6351
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl edificio_ladrillo_23
+Ka 1.0 1.0 1.0
+Kd 0.5858 0.4274 0.3365
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+

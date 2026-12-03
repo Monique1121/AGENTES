@@ -47,6 +47,22 @@ import truckWheelObj from '../assets/models/truck_wheel.obj?raw';
 import truckWheelMtl from '../assets/models/truck_wheel.mtl?raw';
 import sphereObj from '../assets/models/sphere_flat.obj?raw';
 
+// Edificios convertidos a OBJ con colores planos (ver CREDITOS.txt):
+// Downtown City MegaKit de Quaternius (CC0), Lowpoly Urban Building de AspectStudios,
+// PSX Japanese Apartment de DeadFrame Studio y OXXO de jomalon (CC BY 4.0)
+import edificioChicoObj from '../assets/models/edificio_chico.obj?raw';
+import edificioChicoMtl from '../assets/models/edificio_chico.mtl?raw';
+import edificioMedianoObj from '../assets/models/edificio_mediano.obj?raw';
+import edificioMedianoMtl from '../assets/models/edificio_mediano.mtl?raw';
+import edificioGrandeObj from '../assets/models/edificio_grande.obj?raw';
+import edificioGrandeMtl from '../assets/models/edificio_grande.mtl?raw';
+import edificioLadrilloObj from '../assets/models/edificio_ladrillo.obj?raw';
+import edificioLadrilloMtl from '../assets/models/edificio_ladrillo.mtl?raw';
+import edificioJaponesObj from '../assets/models/edificio_japones.obj?raw';
+import edificioJaponesMtl from '../assets/models/edificio_japones.mtl?raw';
+import oxxoObj from '../assets/models/oxxo.obj?raw';
+import oxxoMtl from '../assets/models/oxxo.mtl?raw';
+
 // Rotation (radians, around Y) so the traffic light faces the cars that
 // arrive in each direction. The model faces +Z. In the world, "Up" in the
 // map is -Z (the rows of the map file grow towards +Z).
@@ -252,6 +268,21 @@ class TrafficScene extends Scene {
         const wheel = new ObjLoader().loadObj(wheelObj);
         wheel.a_color.data = wheel.a_color.data.map(() => 1);
         this.addObject('wheel', 'phong', wheel, [0.08, 0.08, 0.08, 1]);
+
+                // Edificios: cada modelo se carga una vez y luego se duplica en setupCity
+        const edificios = [
+            ['edificio_chico', edificioChicoObj, edificioChicoMtl],
+            ['edificio_mediano', edificioMedianoObj, edificioMedianoMtl],
+            ['edificio_grande', edificioGrandeObj, edificioGrandeMtl],
+            ['edificio_ladrillo', edificioLadrilloObj, edificioLadrilloMtl],
+            ['edificio_japones', edificioJaponesObj, edificioJaponesMtl],
+            ['oxxo', oxxoObj, oxxoMtl],
+        ];
+        for (const [nombre, obj, mtl] of edificios) {
+            const loader = new ObjLoader();
+            loader.loadMtl(mtl);
+            this.addObject(nombre, 'phong', loader.loadObj(obj), [1, 1, 1, 1]);
+        }
     }
 
     /*
@@ -291,15 +322,34 @@ class TrafficScene extends Scene {
             tile.transforms.s = { x: 0.5, y: 0.05, z: 0.5 };
         }
 
-        // Buildings: boxes with different heights and shades
+                // Edificios: según el id del obstáculo se escoge el modelo.
+        // Así la ciudad se ve variada pero sale igual cada vez.
+        const ESTRELLA = ['edificio_chico', 'edificio_mediano', 'edificio_grande'];
         for (const obstacle of obstacles) {
             const [x, z] = this.toWorld(obstacle);
-            // Pseudo-random height that does not change between runs
-            const h = 0.6 + ((Number(obstacle.id) * 37) % 100) / 100 * 2.0;
-            const shade = 0.45 + ((Number(obstacle.id) * 53) % 30) / 100;
-            const building = this.addCityObject('building', obstacle, [shade, shade, shade + 0.05, 1]);
-            building.transforms.t = { x, y: h / 2, z };
-            building.transforms.s = { x: 0.45, y: h / 2, z: 0.45 };
+            const n = Number(obstacle.id);
+
+            // Todos los obstáculos tienen modelo:
+            //   1 de cada 20 → edificio grande del MegaKit
+            //   1 de cada 47 → OXXO
+            //   el resto     → ladrillo o japonés (se alternan)
+            let modelo = '';
+            if (n % 20 == 0) {
+                modelo = ESTRELLA[Math.floor(n / 20) % 3];
+            } else if (n % 47 == 0) {
+                modelo = 'oxxo';
+            } else if (n % 2 == 0) {
+                modelo = 'edificio_ladrillo';
+            } else {
+                modelo = 'edificio_japones';
+            }
+
+            // Altura distinta para cada edificio (entre 0.8 y 1.6), como hacíamos con los cubos
+            const alto = 0.8 + ((n * 37) % 100) / 100 * 0.8;
+            const edificio = this.addCityObject(modelo, obstacle);
+            edificio.transforms.t = { x, y: 0, z };
+            edificio.transforms.s = { x: 0.95, y: 0.95 * alto, z: 0.95 };
+            edificio.transforms.rr.y = (n % 4) * Math.PI / 2;
         }
 
         // Destinations: blue platforms
