@@ -183,31 +183,50 @@ class CityModel(Model):
         u = numpy.nonzero(self.S[:, d])[0][0]
         return self.grid[numpy.unravel_index(u, (self.width, self.height))]
 
-    def route_cells(self, corners):
+    def route_cells(self, esquinas):
     # Rellena las celdas entre cada esquina y la siguiente (la última se une con la primera)
-        cells = []
-        for i in range(len(corners)):
-            x, y = corners[i]
-            x2, y2 = corners[(i + 1) % len(corners)]
-            dx = (x2 > x) - (x2 < x)      # 1, -1 o 0
-            dy = (y2 > y) - (y2 < y)
+        celdas = []
+        for i in range(len(esquinas)):
+            x, y = esquinas[i]
+            x2, y2 = esquinas[(i + 1) % len(esquinas)]
+
+            # Hacia dónde hay que avanzar (solo cambia x o solo cambia y)
+            dx = 0
+            dy = 0
+            if x2 > x:
+                dx = 1
+            elif x2 < x:
+                dx = -1
+            if y2 > y:
+                dy = 1
+            elif y2 < y:
+                dy = -1
+
             while (x, y) != (x2, y2):
-                cells.append(self.grid[(x, y)])
-                x += dx
-                y += dy
-        return cells
+                celdas.append(self.grid[(x, y)])
+                x = x + dx
+                y = y + dy
+        return celdas
 
     def spawn_trucks(self):
         for r in range(NUM_ROUTES):
-            cells = self.route_cells(ROUTES[r])
-            n = self.trucks_per_route[r]
-            for t in range(n):
-                # Los camiones de la misma ruta salen repartidos a lo largo de ella
-                start = t * len(cells) // n
-                while any(isinstance(a, Car) for a in cells[start].agents):
-                    start = (start + 1) % len(cells)
-                loop = cells[start + 1:] + cells[:start + 1]   # la vuelta completa empezando donde nace
-                Truck(self, cells[start], loop, r)
+            celdas = self.route_cells(ROUTES[r])
+            cantidad = self.trucks_per_route[r]
+
+            for t in range(cantidad):
+                # Repartir los camiones a lo largo de la ruta para que no salgan juntos
+                inicio = t * len(celdas) // cantidad
+
+                # Si ya hay un vehículo ahí, lo recorremos una celda
+                while any(isinstance(a, Car) for a in celdas[inicio].agents):
+                    inicio = (inicio + 1) % len(celdas)
+
+                # La vuelta empieza en la celda siguiente a donde nace y termina donde nació
+                vuelta = []
+                for k in range(1, len(celdas) + 1):
+                    vuelta.append(celdas[(inicio + k) % len(celdas)])
+
+                Truck(self, celdas[inicio], vuelta, r)
 
 def get_road(cell):
     for agent in cell.agents:

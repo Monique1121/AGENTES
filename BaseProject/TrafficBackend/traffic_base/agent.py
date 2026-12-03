@@ -65,7 +65,7 @@ class Car(CellAgent):
         nueva = self.model.find_route(self.cell, self.goal, True)
         if len(nueva) > 0:
             self.route = nueva
-            
+
     def arrive(self):
         self.model.arrived += 1
         self.remove()
@@ -75,18 +75,21 @@ class Car(CellAgent):
 
 class Truck(Car):
     """
-    Truck that visits its stops in a loop and never leaves the city.
+    Camión que sigue una ruta fija (hecha a mano) dando vueltas.
+    Nunca sale de la ciudad y no cambia su camino.
     """
-    def __init__(self, model, cell, loop, route_number):
+    def __init__(self, model, cell, vuelta, route_number):
         super().__init__(model, cell)
-        self.loop = loop                  
-        self.route_number = route_number  
-        self.route = list(self.loop)
+        self.vuelta = vuelta              # todas las celdas de una vuelta a la ruta
+        self.route_number = route_number  # 0, 1 o 2 (para saber de qué color pintarlo)
+        self.route = self.vuelta.copy()
 
     def arrive(self):
-        self.route = list(self.loop)
+        # Cuando termina la vuelta, empieza otra igual
+        self.route = self.vuelta.copy()
 
     def buscar_otra_ruta(self):
+        # El camión no se desvía: aunque se le acabe la paciencia, espera
         pass
 
     def se_pasa_el_alto(self):

@@ -96,25 +96,24 @@ const CAR_TYPE: VehicleType = {
     wheelOffsets: WHEEL_OFFSETS, wheelSize: [1.6, WHEEL_SIZE, WHEEL_SIZE],
 };
 
-interface DayKey {
-    hour : number;
-    sky : number[];
-    ambient : number[];
-    sun : number[];
-}
-
-const DAY_KEYS: DayKey[] = [
-    { hour: 0,    sky: [0.02, 0.03, 0.08], ambient: [0.08, 0.09, 0.16], sun: [0.0, 0.0, 0.0] },    // night
-    { hour: 5,    sky: [0.02, 0.03, 0.08], ambient: [0.08, 0.09, 0.16], sun: [0.0, 0.0, 0.0] },    // night
-    { hour: 6.5,  sky: [0.95, 0.55, 0.35], ambient: [0.30, 0.24, 0.24], sun: [0.9, 0.5, 0.3] },    // sunrise
-    { hour: 9,    sky: [0.55, 0.70, 0.85], ambient: [0.40, 0.40, 0.40], sun: [0.9, 0.9, 0.85] },   // day
-    { hour: 16,   sky: [0.55, 0.70, 0.85], ambient: [0.40, 0.40, 0.40], sun: [0.9, 0.9, 0.85] },   // day
-    { hour: 18.5, sky: [0.95, 0.45, 0.25], ambient: [0.30, 0.22, 0.20], sun: [0.9, 0.45, 0.25] },  // sunset
-    { hour: 20,   sky: [0.02, 0.03, 0.08], ambient: [0.08, 0.09, 0.16], sun: [0.0, 0.0, 0.0] },    // night
-    { hour: 24,   sky: [0.02, 0.03, 0.08], ambient: [0.08, 0.09, 0.16], sun: [0.0, 0.0, 0.0] },    // night (= 0)
+// ------------------------------------------------------- día y noche
+// Momentos del día. Entre uno y otro los colores se van mezclando poco a poco.
+//   cielo:    color del fondo
+//   ambiente: luz ambiental (azul oscuro de noche)
+//   sol:      luz del sol (negro de noche porque no hay sol)
+const MOMENTOS_DIA = [
+    { hora: 0,  cielo: [0.0, 0.0, 0.1], ambiente: [0.1, 0.1, 0.2], sol: [0.0, 0.0, 0.0] },  // noche
+    { hora: 5,  cielo: [0.0, 0.0, 0.1], ambiente: [0.1, 0.1, 0.2], sol: [0.0, 0.0, 0.0] },  // noche
+    { hora: 7,  cielo: [0.9, 0.5, 0.3], ambiente: [0.3, 0.2, 0.2], sol: [0.9, 0.5, 0.3] },  // amanecer
+    { hora: 9,  cielo: [0.5, 0.7, 0.9], ambiente: [0.4, 0.4, 0.4], sol: [0.9, 0.9, 0.9] },  // día
+    { hora: 16, cielo: [0.5, 0.7, 0.9], ambiente: [0.4, 0.4, 0.4], sol: [0.9, 0.9, 0.9] },  // día
+    { hora: 18, cielo: [0.9, 0.4, 0.2], ambiente: [0.3, 0.2, 0.2], sol: [0.9, 0.4, 0.2] },  // atardecer
+    { hora: 20, cielo: [0.0, 0.0, 0.1], ambiente: [0.1, 0.1, 0.2], sol: [0.0, 0.0, 0.0] },  // noche
+    { hora: 24, cielo: [0.0, 0.0, 0.1], ambiente: [0.1, 0.1, 0.2], sol: [0.0, 0.0, 0.0] },  // noche (igual que la hora 0)
 ];
 
-function mixColor(a: number[], b: number[], t: number): number[] {
+// Mezcla dos colores: con t = 0 da el color a, con t = 1 da el color b
+function mezclar(a: number[], b: number[], t: number): Color {
     return [
         a[0] + (b[0] - a[0]) * t,
         a[1] + (b[1] - a[1]) * t,
@@ -185,6 +184,7 @@ class TrafficScene extends Scene {
     skyColor: number[] = [0.55, 0.70, 0.85, 1.0];
     updating: boolean = false;
     running: boolean = true;
+    pedirReinicio: boolean = false;   // El botón Reiniciar lo pone en true
 
     city: CityObject[] = [];
     cars = new Map<string, Car3D>();
@@ -521,41 +521,42 @@ class TrafficScene extends Scene {
         }
     }
 
-        /*
-     * Changes the lights and the sky according to the hour.
-     * It looks for the two key moments around the hour and mixes them.
-     */
+    /*
+    * Cambia las luces y el cielo según la hora.
+    * Busca los dos momentos del día entre los que está la hora y los mezcla.
+    */
     updateTimeOfDay(deltaTime: number): void {
-        // The hour advances by itself; after 24 it goes back to 0
+        // La hora avanza sola; al llegar a 24 vuelve a empezar en 0
         if (this.settings.dayCycle) {
             this.settings.hour += deltaTime / 1000 * this.settings.hoursPerSecond;
             if (this.settings.hour >= 24) {
-                this.settings.hour -= 24;
+                this.settings.hour = this.settings.hour - 24;
             }
         }
-        const hour = this.settings.hour;
+        const hora = this.settings.hour;
 
-        // Find the key moments before and after the hour
+        // Buscar el momento de antes y el de después de la hora
         let i = 0;
-        while (DAY_KEYS[i + 1].hour < hour) {
+        while (MOMENTOS_DIA[i + 1].hora < hora) {
             i++;
         }
-        const before = DAY_KEYS[i];
-        const after = DAY_KEYS[i + 1];
-        const t = (hour - before.hour) / (after.hour - before.hour);
+        const antes = MOMENTOS_DIA[i];
+        const despues = MOMENTOS_DIA[i + 1];
+        // Qué tan cerca estamos del siguiente momento (0 = en "antes", 1 = en "despues")
+        const t = (hora - antes.hora) / (despues.hora - antes.hora);
 
-        // Mix the colors of the two moments
-        const sun = this.getLight('sun');
-        sun.ambient = mixColor(before.ambient, after.ambient, t);
-        sun.diffuse = mixColor(before.sun, after.sun, t);
-        sun.specular = mixColor([0, 0, 0], sun.diffuse, 0.3);
-        this.skyColor = mixColor(before.sky, after.sky, t);
+        // Mezclar los colores de los dos momentos
+        const sol = this.getLight('sun');
+        sol.ambient = mezclar(antes.ambiente, despues.ambiente, t);
+        sol.diffuse = mezclar(antes.sol, despues.sol, t);
+        sol.specular = [sol.diffuse[0] * 0.3, sol.diffuse[1] * 0.3, sol.diffuse[2] * 0.3, 1.0];
+        this.skyColor = mezclar(antes.cielo, despues.cielo, t);
 
-        // The sun moves on an arc: rises at 6, highest at 12, sets at 18
-        const angle = (hour - 6) / 12 * Math.PI;
-        sun.position.x = this.width / 2 + Math.cos(angle) * 40;
-        sun.position.y = Math.sin(angle) * 40;
-        sun.position.z = this.height / 2;
+        // El sol se mueve en un arco: sale a las 6, está arriba a las 12 y se mete a las 18
+        const angulo = (hora - 6) / 12 * Math.PI;
+        sol.position.x = this.width / 2 + Math.cos(angulo) * 40;
+        sol.position.y = Math.sin(angulo) * 40;
+        sol.position.z = this.height / 2;
     }
 
     // Function to do the actual display of the scene
@@ -565,7 +566,6 @@ class TrafficScene extends Scene {
         this.updateTimeOfDay(deltaTime);
 
         gl.clearColor(this.skyColor[0], this.skyColor[1], this.skyColor[2], 1);
-        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.enable(gl.CULL_FACE);
         gl.enable(gl.DEPTH_TEST);
@@ -593,6 +593,13 @@ class TrafficScene extends Scene {
         }
         this.renderCars(viewProjectionMatrix, deltaTime);
         this.renderBulbs(viewProjectionMatrix);
+
+        // Si se presionó Reiniciar y no hay un paso en curso, se reinicia
+        if (this.pedirReinicio && !this.updating) {
+            this.pedirReinicio = false;
+            this.updating = true;
+            this.restart().finally(() => { this.updating = false; });
+        }
 
         // Advance the simulation after the elapsed time
         this.elapsed += deltaTime;
@@ -631,15 +638,11 @@ class TrafficScene extends Scene {
         }
     }
 
-        /*
-     * Creates the model again with the number of trucks of the sliders.
-     * The city is the same, only the cars and trucks start over.
-     */
+    /*
+    * Crea el modelo otra vez con los camiones de los sliders.
+    * La ciudad es la misma, solo empiezan de nuevo los carros y camiones.
+    */
     async restart(): Promise<void> {
-        while (this.updating) {
-            await new Promise(resolve => setTimeout(resolve, 100));
-        }
-        this.updating = true;            // Stop the steps while the model is created
         const trucks = [this.settings.route0, this.settings.route1, this.settings.route2];
         await initTrafficModel(trucks);
         this.cars.clear();
@@ -648,7 +651,6 @@ class TrafficScene extends Scene {
         this.updateCars(await getTrucks(), this.trucks, TRUCK_TYPE);
         this.running = true;
         this.elapsed = 0;
-        this.updating = false;
     }
 
     // Setup UI controls
@@ -663,17 +665,9 @@ class TrafficScene extends Scene {
         truckFolder.add(this.settings, 'route0', 0, 10, 1).name('Ruta amarilla');
         truckFolder.add(this.settings, 'route1', 0, 10, 1).name('Ruta verde');
         truckFolder.add(this.settings, 'route2', 0, 10, 1).name('Ruta azul');
-        truckFolder.add({ reiniciar: () => this.restart() }, 'reiniciar').name('Reiniciar');
+        truckFolder.add({ reiniciar: () => { this.pedirReinicio = true; } }, 'reiniciar').name('Reiniciar');
 
-        const lightFolder = gui.addFolder('Iluminación:');
-        lightFolder.addColor(this.getLight('sun'), 'ambient').name('Ambiente');
-        lightFolder.addColor(this.getLight('sun'), 'diffuse').name('Sol');
-        lightFolder.add(this.getLight('sun').position, 'x', -50, 50).name('Sol x');
-        lightFolder.add(this.getLight('sun').position, 'y', 1, 80).name('Sol y');
-        lightFolder.add(this.getLight('sun').position, 'z', -50, 50).name('Sol z');
-        lightFolder.close();
-
-        const timeFolder = gui.addFolder('Día y noche:');
+        const timeFolder = gui.addFolder('Ciclo día/noche:');
         timeFolder.add(this.settings, 'hour', 0, 24, 0.1).name('Hora').listen();
         timeFolder.add(this.settings, 'dayCycle').name('Ciclo automático');
         timeFolder.add(this.settings, 'hoursPerSecond', 0.1, 4).name('Horas por segundo');
