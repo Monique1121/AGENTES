@@ -122,6 +122,9 @@ class CityModel(Model):
         return S
     
     def spawn_cars(self):
+        # mx, my = self.width // 2, self.height // 2
+        # corners = [(0, 0), (self.width - 1, 0), (0, self.height - 1), (self.width - 1, self.height - 1),   # esquinas
+                   # (mx, 0), (mx, self.height - 1), (0, my), (self.width - 1, my)]                           # mitad de cada lado
         corners = [(0, 0), (self.width - 1, 0), (0, self.height - 1), (self.width - 1, self.height - 1)]
         added = 0
 
