@@ -17,6 +17,7 @@ export interface AgentInfo {
     z: number;
     direction?: string;   // Roads, traffic lights and cars
     state?: boolean;      // Traffic lights: true = green
+    route?: number;       // Trucks: route number
 }
 
 export interface CityInfo {

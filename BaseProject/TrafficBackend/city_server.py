@@ -267,7 +267,7 @@ def getTrucks():
             ]
 
             truckPositions = [
-                {"id": str(a.unique_id), "x": coordinate[0], "y": 1, "z": coordinate[1], "direction": a.direction}
+                {"id": str(a.unique_id), "x": coordinate[0], "y": 1, "z": coordinate[1], "direction": a.direction, "route" : a.route_number}
                 for (coordinate, a) in agents
             ]
 

@@ -38,9 +38,7 @@ class Car(CellAgent):
         if any(isinstance(a, Car) for a in siguiente.agents):
             self.waiting += 1
             if self.waiting >= PACIENCIA:
-                nueva = self.model.find_route(self.cell, self.goal, True)
-                if len(nueva) > 0:
-                    self.route = nueva
+                self.buscar_otra_ruta()
                 self.waiting = 0
             return
 
@@ -63,6 +61,11 @@ class Car(CellAgent):
         if len(self.route) == 0:
             self.arrive()
 
+    def buscar_otra_ruta(self):
+        nueva = self.model.find_route(self.cell, self.goal, True)
+        if len(nueva) > 0:
+            self.route = nueva
+            
     def arrive(self):
         self.model.arrived += 1
         self.remove()
@@ -74,16 +77,17 @@ class Truck(Car):
     """
     Truck that visits its stops in a loop and never leaves the city.
     """
-    def __init__(self, model, cell, stops):
+    def __init__(self, model, cell, loop, route_number):
         super().__init__(model, cell)
-        self.stops = stops
-        self.next_stop = 0 
+        self.loop = loop                  
+        self.route_number = route_number  
+        self.route = list(self.loop)
 
     def arrive(self):
-        # Pasar a la siguiente parada; si era la última, regresa a la primera
-        self.next_stop = (self.next_stop + 1) % len(self.stops)
-        self.goal = self.stops[self.next_stop]
-        self.route = self.model.find_route(self.cell, self.goal, False, True)
+        self.route = list(self.loop)
+
+    def buscar_otra_ruta(self):
+        pass
 
     def se_pasa_el_alto(self):
         return self.random.random() < PROB_PASARSE_ALTO

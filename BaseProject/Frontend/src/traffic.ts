@@ -96,6 +96,13 @@ const CAR_TYPE: VehicleType = {
     wheelOffsets: WHEEL_OFFSETS, wheelSize: [1.6, WHEEL_SIZE, WHEEL_SIZE],
 };
 
+// The truck route colors are used to tint the truck model, so each route is visually distinct.
+const ROUTE_COLORS = [
+    'Kd 1.0 0.85 0.0',     // 0: horizontal (yellow)
+    'Kd 0.0 0.351 0.1666',  // 1: vertical (green, the original)
+    'Kd 0.05 0.25 0.85',    // 2: mix (blue)
+];
+
 // The truck model measures 5.4 units long; scaled to ~1 cell. It has 6 wheels.
 const TRUCK_TYPE: VehicleType = {
     template: 'truck', wheel: 'truck_wheel', scale: 0.18,
@@ -195,10 +202,13 @@ class TrafficScene extends Scene {
         const carLoader = new ObjLoader();
         carLoader.loadMtl(carMtl);
         this.addObject('car', 'phong', carLoader.loadObj(carObj), [1, 1, 1, 1]);
-        // Truck and its wheels use the colors of their MTL files
-        const truckLoader = new ObjLoader();
-        truckLoader.loadMtl(truckMtl);
-        this.addObject('truck', 'phong', truckLoader.loadObj(truckObj), [1, 1, 1, 1]);
+        // One truck template per route, each one with a different body color
+        for (let r = 0; r < ROUTE_COLORS.length; r++) {
+            const mtl = truckMtl.replace('Kd 0.0 0.351 0.1666', ROUTE_COLORS[r]);
+            const truckLoader = new ObjLoader();
+            truckLoader.loadMtl(mtl);
+            this.addObject(`truck_${r}`, 'phong', truckLoader.loadObj(truckObj), [1, 1, 1, 1]);
+        }
         const truckWheelLoader = new ObjLoader();
         truckWheelLoader.loadMtl(truckWheelMtl);
         this.addObject('truck_wheel', 'phong', truckWheelLoader.loadObj(truckWheelObj), [1, 1, 1, 1]);
@@ -378,8 +388,13 @@ class TrafficScene extends Scene {
 
             if (car === undefined) {
                 // New car: duplicate the car and wheel templates
+                // Trucks use the template of their route; cars use their own
+                let template = type.template;
+                if (info.route !== undefined) {
+                    template = `truck_${info.route}`;
+                }
                 const body = `${type.template}_${info.id}`;
-                this.duplicateObject(body, type.template).shininess = 60;
+                this.duplicateObject(body, template).shininess = 60;
                 const wheels = type.wheelOffsets.map((_offset, i) => {
                     const name = `wheel_${type.template}_${info.id}_${i}`;
                     this.duplicateObject(name, type.wheel).shininess = 10;

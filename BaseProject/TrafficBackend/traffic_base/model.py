@@ -5,8 +5,13 @@ import json
 import numpy
 import random
 
-NUM_TRUCKS = 3        # camiones en la ciudad
-NUM_STOPS = 3       # paradas de cada camión
+NUM_ROUTES = 3        
+TRUCKS_PER_ROUTE = [1, 1, 1]   
+ROUTES = [
+    [(1, 24), (1, 20), (34, 20), (34, 24)],                    
+    [(12, 35), (12, 1), (16, 1), (16, 35)],                     
+    [(1, 35), (1, 6), (34, 6), (34, 24), (16, 24), (16, 35)],   
+]
 
 MOVES = {"Up": (0, 1),
          "Down": (0, -1),
@@ -41,7 +46,7 @@ class CityModel(Model):
         self.traffic_lights = []
 
         # Load the map file. The map file is a text file where each character represents an agent.
-        with open("city_files/2025_base.txt") as baseFile:
+        with open("city_files/2026_base.txt") as baseFile:
             lines = baseFile.readlines()
             self.width = len(lines[0].strip())
             self.height = len(lines)
@@ -177,17 +182,31 @@ class CityModel(Model):
         u = numpy.nonzero(self.S[:, d])[0][0]
         return self.grid[numpy.unravel_index(u, (self.width, self.height))]
 
-    def spawn_trucks(self):
-        # Cada camión tiene NUM_STOPS destinos distintos, sin repetir entre camiones
-        elegidos = self.random.sample(self.destinations, NUM_TRUCKS * NUM_STOPS)
-        for t in range(NUM_TRUCKS):
-            stops = []
-            for d in elegidos[t * NUM_STOPS:(t + 1) * NUM_STOPS]:
-                stops.append(self.stop_in_front(d))
+    def route_cells(self, corners):
+    # Rellena las celdas entre cada esquina y la siguiente (la última se une con la primera)
+        cells = []
+        for i in range(len(corners)):
+            x, y = corners[i]
+            x2, y2 = corners[(i + 1) % len(corners)]
+            dx = (x2 > x) - (x2 < x)      # 1, -1 o 0
+            dy = (y2 > y) - (y2 < y)
+            while (x, y) != (x2, y2):
+                cells.append(self.grid[(x, y)])
+                x += dx
+                y += dy
+        return cells
 
-            # Nace en su primera parada y sale hacia la segunda
-            truck = Truck(self, stops[0], stops)
-            truck.arrive()
+    def spawn_trucks(self):
+        for r in range(NUM_ROUTES):
+            cells = self.route_cells(ROUTES[r])
+            n = TRUCKS_PER_ROUTE[r]
+            for t in range(n):
+                # Los camiones de la misma ruta salen repartidos a lo largo de ella
+                start = t * len(cells) // n
+                while any(isinstance(a, Car) for a in cells[start].agents):
+                    start = (start + 1) % len(cells)
+                loop = cells[start + 1:] + cells[:start + 1]   # la vuelta completa empezando donde nace
+                Truck(self, cells[start], loop, r)
 
 def get_road(cell):
     for agent in cell.agents:
