@@ -23,7 +23,7 @@ currentStep = 0
 CONTEST_URL = "http://localhost:5000/api/validate_attempt"
 YEAR = 2026
 CLASSROOM = 301
-TEAM_NAME = "Equipo 1"
+TEAM_NAME = "Equipo 8"
 SEND_EVERY = 10      # cada cuántos steps se mandan los datos
 
 

@@ -251,7 +251,9 @@ class TrafficScene extends Scene {
         this.addObject('road', 'phong', cube, [0.25, 0.25, 0.27, 1]);
         this.addObject('building', 'phong', cube, [0.6, 0.6, 0.65, 1]);
         this.addObject('destination', 'phong', cube, [0.2, 0.5, 0.9, 1]);
-
+        // Pintura de la calle: el mismo cubo, aplastado, en blanco y en amarillo
+        this.addObject('linea_blanca', 'phong', cube, [0.9, 0.9, 0.9, 1]);
+        this.addObject('linea_amarilla', 'phong', cube, [0.95, 0.75, 0.1, 1]);
         // The traffic light uses the colors of its MTL file (object color white)
         const stoplightLoader = new ObjLoader();
         stoplightLoader.loadMtl(stoplightMtl);
@@ -321,6 +323,18 @@ class TrafficScene extends Scene {
         return object;
     }
 
+        /*
+     * Dibuja una marca de pintura en el piso: el cubo aplastado casi a 0 de alto.
+     * sx y sz son la mitad del largo en x y en z (el cubo mide 2 de lado).
+     */
+    pintar(nombre: string, template: string, x: number, z: number, sx: number, sz: number): void {
+        const marca = this.duplicateObject(nombre, template);
+        marca.shininess = 30;
+        marca.transforms.t = { x, y: 0.005, z };
+        marca.transforms.s = { x: sx, y: 0.005, z: sz };
+        this.city.push({ name: nombre, template, object: marca });
+    }
+
     /*
      * Creates the 3D objects for all the static agents of the city.
      */
@@ -336,6 +350,53 @@ class TrafficScene extends Scene {
             const tile = this.addCityObject('road', { ...road, id: `r${road.id}` });
             tile.transforms.t = { x, y: -0.05, z };
             tile.transforms.s = { x: 0.5, y: 0.05, z: 0.5 };
+        }
+
+                // ---- Pintura de la calle ----
+        // Guardamos la dirección de cada celda de calle para poder revisar a sus vecinas
+        const direcciones = new Map<string, string>();
+        for (const road of [...roads, ...trafficLights]) {
+            if (road.direction !== undefined) {
+                direcciones.set(`${road.x},${road.z}`, road.direction);
+            }
+        }
+
+        // Líneas entre carriles: si la vecina va en el mismo sentido, línea blanca punteada;
+        // si va en sentido contrario, línea amarilla continua.
+        for (const road of roads) {
+            const [x, z] = this.toWorld(road);
+            const dir = road.direction;
+
+            if (dir == 'Left' || dir == 'Right') {
+                // Calle horizontal: la vecina es la de abajo en el mapa (en el mundo queda en z + 1)
+                const vecina = direcciones.get(`${road.x},${road.z - 1}`);
+                if (vecina == dir && road.x % 2 == 0) {
+                    this.pintar(`linea_${road.id}`, 'linea_blanca', x, z + 0.5, 0.25, 0.03);
+                } else if ((vecina == 'Left' || vecina == 'Right') && vecina != dir) {
+                    this.pintar(`linea_${road.id}`, 'linea_amarilla', x, z + 0.5, 0.5, 0.03);
+                }
+            } else {
+                // Calle vertical: la vecina es la de la derecha (x + 1)
+                const vecina = direcciones.get(`${road.x + 1},${road.z}`);
+                if (vecina == dir && road.z % 2 == 0) {
+                    this.pintar(`linea_${road.id}`, 'linea_blanca', x + 0.5, z, 0.03, 0.25);
+                } else if ((vecina == 'Up' || vecina == 'Down') && vecina != dir) {
+                    this.pintar(`linea_${road.id}`, 'linea_amarilla', x + 0.5, z, 0.03, 0.5);
+                }
+            }
+        }
+
+        // Cebras: en cada semáforo, 3 franjas blancas en el sentido en que van los carros
+        for (const light of trafficLights) {
+            const [x, z] = this.toWorld(light);
+            for (let i = -1; i <= 1; i++) {
+                const nombre = `cebra_${light.id}_${i}`;
+                if (light.direction == 'Left' || light.direction == 'Right') {
+                    this.pintar(nombre, 'linea_blanca', x, z + i * 0.3, 0.3, 0.07);
+                } else {
+                    this.pintar(nombre, 'linea_blanca', x + i * 0.3, z, 0.07, 0.3);
+                }
+            }
         }
 
                 // Edificios: según el id del obstáculo se escoge el modelo.
