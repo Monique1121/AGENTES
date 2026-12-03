@@ -440,7 +440,9 @@ class TrafficScene extends Scene {
             const stoplight = this.addCityObject('stoplight', light);
             stoplight.transforms.t = { x, y: 0, z };
             stoplight.transforms.s = { x: 0.5, y: 0.5, z: 0.5 };
-            stoplight.transforms.rr.y = LIGHT_ROTATION[light.direction ?? 'Up'];
+            if (light.direction !== undefined) {
+                stoplight.transforms.rr.y = LIGHT_ROTATION[light.direction];
+            }
             this.trafficLights.set(light.id, light);
             this.stoplights.set(light.id, stoplight);
             this.duplicateObject(`bulb_${light.id}`, 'bulb');
@@ -501,7 +503,10 @@ class TrafficScene extends Scene {
         const positions: number[] = [];
         const colors: number[] = [];
         for (const [id, light] of this.trafficLights) {
-            const stoplight = this.stoplights.get(id)!;
+            const stoplight = this.stoplights.get(id);
+            if (stoplight === undefined) {
+                continue;
+            }
             positions.push(stoplight.transforms.t.x, 1.0, stoplight.transforms.t.z);
             if (light.state) {
                 colors.push(0.0, 1.0, 0.2, 1.0);      // Green
@@ -521,7 +526,11 @@ class TrafficScene extends Scene {
      */
     renderBulbs(viewProjectionMatrix: Mat4): void {
         for (const [id, light] of this.trafficLights) {
-            const stoplightMatrix = this.worldMatrix(this.stoplights.get(id)!);
+            const stoplight = this.stoplights.get(id);
+            if (stoplight === undefined) {
+                continue;
+            }
+            const stoplightMatrix = this.worldMatrix(stoplight);
             const bulb = light.state ? GREEN_BULB : RED_BULB;
             let bulbMatrix: Mat4 = M4.scale(V3.create(0.08, 0.08, 0.08));
             bulbMatrix = M4.multiply(M4.translation(V3.create(...bulb)), bulbMatrix);
@@ -542,7 +551,12 @@ class TrafficScene extends Scene {
         for (const info of carsInfo) {
             seen.add(info.id);
             const [x, z] = this.toWorld(info);
-            const angle = CAR_ANGLE[info.direction ?? 'Right'];
+            // Si el servidor no manda dirección, se usa 'Right'
+            let direccion = 'Right';
+            if (info.direction !== undefined) {
+                direccion = info.direction;
+            }
+            const angle = CAR_ANGLE[direccion];
             const car = vehicles.get(info.id);
 
             if (car === undefined) {
@@ -570,18 +584,28 @@ class TrafficScene extends Scene {
                 // Existing car: it goes from where it is drawn now to the new cell
                 car.from = car.current;
                 car.to = [x, z];
-
-                // If it moved to the side (lane change), it leans 45 degrees
-                // towards the new lane instead of sliding sideways
+                // Cuánto se movió en x y en z en este step
                 let target = angle;
                 const dx = x - car.from[0];
                 const dz = z - car.from[1];
-                const forwardX = Math.cos(angle);
-                const forwardZ = -Math.sin(angle);
-                // > 0: it moved to its left, < 0: to its right
-                const sideways = dx * forwardZ - dz * forwardX;
-                if (Math.abs(sideways) > 0.5) {
-                    target = angle + (sideways > 0 ? Math.PI / 4 : -Math.PI / 4);
+
+                // Si se movió de lado (cambio de carril), se inclina 45 grados hacia el carril nuevo.
+                // "lado" es positivo si se movió a su izquierda y negativo si fue a su derecha.
+                // (En el mundo, "Up" es hacia -z, por eso los signos)
+                let lado = 0;
+                if (direccion == 'Right') {
+                    lado = -dz;
+                } else if (direccion == 'Left') {
+                    lado = dz;
+                } else if (direccion == 'Up') {
+                    lado = -dx;
+                } else {
+                    lado = dx;
+                }
+                if (lado > 0.5) {
+                    target = angle + Math.PI / 4;     // a su izquierda
+                } else if (lado < -0.5) {
+                    target = angle - Math.PI / 4;     // a su derecha
                 }
 
                 // The car turns from the angle it has now to the new one
