@@ -96,6 +96,32 @@ const CAR_TYPE: VehicleType = {
     wheelOffsets: WHEEL_OFFSETS, wheelSize: [1.6, WHEEL_SIZE, WHEEL_SIZE],
 };
 
+interface DayKey {
+    hour : number;
+    sky : number[];
+    ambient : number[];
+    sun : number[];
+}
+
+const DAY_KEYS: DayKey[] = [
+    { hour: 0,    sky: [0.02, 0.03, 0.08], ambient: [0.08, 0.09, 0.16], sun: [0.0, 0.0, 0.0] },    // night
+    { hour: 5,    sky: [0.02, 0.03, 0.08], ambient: [0.08, 0.09, 0.16], sun: [0.0, 0.0, 0.0] },    // night
+    { hour: 6.5,  sky: [0.95, 0.55, 0.35], ambient: [0.30, 0.24, 0.24], sun: [0.9, 0.5, 0.3] },    // sunrise
+    { hour: 9,    sky: [0.55, 0.70, 0.85], ambient: [0.40, 0.40, 0.40], sun: [0.9, 0.9, 0.85] },   // day
+    { hour: 16,   sky: [0.55, 0.70, 0.85], ambient: [0.40, 0.40, 0.40], sun: [0.9, 0.9, 0.85] },   // day
+    { hour: 18.5, sky: [0.95, 0.45, 0.25], ambient: [0.30, 0.22, 0.20], sun: [0.9, 0.45, 0.25] },  // sunset
+    { hour: 20,   sky: [0.02, 0.03, 0.08], ambient: [0.08, 0.09, 0.16], sun: [0.0, 0.0, 0.0] },    // night
+    { hour: 24,   sky: [0.02, 0.03, 0.08], ambient: [0.08, 0.09, 0.16], sun: [0.0, 0.0, 0.0] },    // night (= 0)
+];
+
+function mixColor(a: number[], b: number[], t: number): number[] {
+    return [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+        1.0,
+    ];
+}
 // The truck route colors are used to tint the truck model, so each route is visually distinct.
 const ROUTE_COLORS = [
     'Kd 1.0 0.85 0.0',     // 0: horizontal (yellow)
@@ -146,6 +172,9 @@ class TrafficScene extends Scene {
         route0 : 1,
         route1 : 1,
         route2 : 1,
+        hour : 9,
+        dayCycle : true,
+        hoursPerSecond : 1,
     };
 
 
@@ -153,6 +182,7 @@ class TrafficScene extends Scene {
     width: number = 0;
     height: number = 0;
     elapsed: number = 0;
+    skyColor: number[] = [0.55, 0.70, 0.85, 1.0];
     updating: boolean = false;
     running: boolean = true;
 
@@ -491,11 +521,51 @@ class TrafficScene extends Scene {
         }
     }
 
+        /*
+     * Changes the lights and the sky according to the hour.
+     * It looks for the two key moments around the hour and mixes them.
+     */
+    updateTimeOfDay(deltaTime: number): void {
+        // The hour advances by itself; after 24 it goes back to 0
+        if (this.settings.dayCycle) {
+            this.settings.hour += deltaTime / 1000 * this.settings.hoursPerSecond;
+            if (this.settings.hour >= 24) {
+                this.settings.hour -= 24;
+            }
+        }
+        const hour = this.settings.hour;
+
+        // Find the key moments before and after the hour
+        let i = 0;
+        while (DAY_KEYS[i + 1].hour < hour) {
+            i++;
+        }
+        const before = DAY_KEYS[i];
+        const after = DAY_KEYS[i + 1];
+        const t = (hour - before.hour) / (after.hour - before.hour);
+
+        // Mix the colors of the two moments
+        const sun = this.getLight('sun');
+        sun.ambient = mixColor(before.ambient, after.ambient, t);
+        sun.diffuse = mixColor(before.sun, after.sun, t);
+        sun.specular = mixColor([0, 0, 0], sun.diffuse, 0.3);
+        this.skyColor = mixColor(before.sky, after.sky, t);
+
+        // The sun moves on an arc: rises at 6, highest at 12, sets at 18
+        const angle = (hour - 6) / 12 * Math.PI;
+        sun.position.x = this.width / 2 + Math.cos(angle) * 40;
+        sun.position.y = Math.sin(angle) * 40;
+        sun.position.z = this.height / 2;
+    }
+
     // Function to do the actual display of the scene
     async render(deltaTime: number): Promise<void> {
         const { gl } = this;
 
-        gl.clearColor(0.55, 0.7, 0.85, 1);
+        this.updateTimeOfDay(deltaTime);
+
+        gl.clearColor(this.skyColor[0], this.skyColor[1], this.skyColor[2], 1);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.enable(gl.CULL_FACE);
         gl.enable(gl.DEPTH_TEST);
@@ -602,6 +672,11 @@ class TrafficScene extends Scene {
         lightFolder.add(this.getLight('sun').position, 'y', 1, 80).name('Sol y');
         lightFolder.add(this.getLight('sun').position, 'z', -50, 50).name('Sol z');
         lightFolder.close();
+
+        const timeFolder = gui.addFolder('Día y noche:');
+        timeFolder.add(this.settings, 'hour', 0, 24, 0.1).name('Hora').listen();
+        timeFolder.add(this.settings, 'dayCycle').name('Ciclo automático');
+        timeFolder.add(this.settings, 'hoursPerSecond', 0.1, 4).name('Horas por segundo');
     }
 }
 
