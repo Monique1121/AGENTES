@@ -190,6 +190,8 @@ class TrafficScene extends Scene {
     cars = new Map<string, Car3D>();
     trucks = new Map<string, Car3D>();
     sinceUpdate: number = 0;     // Milliseconds since the cars got new positions
+    lastUpdate: number = 0;       // Momento (ms) en que llegaron las ultimas posiciones
+    animDuration: number = 500;     // Cuanto tardan los carros en llegar a su siguiente celda
     trafficLights = new Map<string, AgentInfo>();
     stoplights = new Map<string, Object3DProgram>();   // 3D model of each traffic light
     statsElement: HTMLElement | null = document.getElementById('stats');
@@ -489,7 +491,7 @@ class TrafficScene extends Scene {
     renderCars(viewProjectionMatrix: Mat4, deltaTime: number): void {
         this.sinceUpdate += deltaTime;
         // Fraction of the way between the previous and the current step
-        const t = Math.min(1, this.sinceUpdate / (this.settings.updateDelay * 1.2));
+        const t = Math.min(1, this.sinceUpdate / this.animDuration);
 
         // Cars and trucks are drawn the same way, only their size changes
         for (const car of [...this.cars.values(), ...this.trucks.values()]) {
@@ -624,6 +626,15 @@ class TrafficScene extends Scene {
             const trucksInfo = await getTrucks();
             this.updateCars(carsInfo);
             this.updateCars(trucksInfo, this.trucks, TRUCK_TYPE);
+            // Cuanto tiempo paso realmente desde las posiciones anteriores.
+            // Si el servidor tarda mas que el slider, la animacion dura mas
+            // y los carros no se quedan parados esperando.
+            const ahora = performance.now();
+            if (this.lastUpdate > 0) {
+                const real = ahora - this.lastUpdate;
+                this.animDuration = Math.min(Math.max(real, this.settings.updateDelay) * 1.2, 2000);
+            }
+            this.lastUpdate = ahora;
             for (const light of await getTrafficLights()) {
                 this.trafficLights.set(light.id, light);
             }
@@ -651,6 +662,7 @@ class TrafficScene extends Scene {
         this.updateCars(await getTrucks(), this.trucks, TRUCK_TYPE);
         this.running = true;
         this.elapsed = 0;
+        this.lastUpdate = 0;
     }
 
     // Setup UI controls
