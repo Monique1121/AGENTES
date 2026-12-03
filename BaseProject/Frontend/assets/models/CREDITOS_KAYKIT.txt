@@ -1,0 +1,3 @@
+- kaykit_a ... kaykit_h:
+  "KayKit : City Builder Bits" (versión Free) por Kay Lousberg - https://kaylousberg.itch.io/city-builder-bits
+  Licencia CC0 (dominio público, crédito no obligatorio). Convertidos a OBJ con colores planos.

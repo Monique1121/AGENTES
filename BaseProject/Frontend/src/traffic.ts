@@ -62,6 +62,22 @@ import edificioJaponesObj from '../assets/models/edificio_japones.obj?raw';
 import edificioJaponesMtl from '../assets/models/edificio_japones.mtl?raw';
 import oxxoObj from '../assets/models/oxxo.obj?raw';
 import oxxoMtl from '../assets/models/oxxo.mtl?raw';
+import kaykitAObj from '../assets/models/kaykit_a.obj?raw';
+import kaykitAMtl from '../assets/models/kaykit_a.mtl?raw';
+import kaykitBObj from '../assets/models/kaykit_b.obj?raw';
+import kaykitBMtl from '../assets/models/kaykit_b.mtl?raw';
+import kaykitCObj from '../assets/models/kaykit_c.obj?raw';
+import kaykitCMtl from '../assets/models/kaykit_c.mtl?raw';
+import kaykitDObj from '../assets/models/kaykit_d.obj?raw';
+import kaykitDMtl from '../assets/models/kaykit_d.mtl?raw';
+import kaykitEObj from '../assets/models/kaykit_e.obj?raw';
+import kaykitEMtl from '../assets/models/kaykit_e.mtl?raw';
+import kaykitFObj from '../assets/models/kaykit_f.obj?raw';
+import kaykitFMtl from '../assets/models/kaykit_f.mtl?raw';
+import kaykitGObj from '../assets/models/kaykit_g.obj?raw';
+import kaykitGMtl from '../assets/models/kaykit_g.mtl?raw';
+import kaykitHObj from '../assets/models/kaykit_h.obj?raw';
+import kaykitHMtl from '../assets/models/kaykit_h.mtl?raw';
 
 // Rotation (radians, around Y) so the traffic light faces the cars that
 // arrive in each direction. The model faces +Z. In the world, "Up" in the
@@ -277,6 +293,14 @@ class TrafficScene extends Scene {
             ['edificio_ladrillo', edificioLadrilloObj, edificioLadrilloMtl],
             ['edificio_japones', edificioJaponesObj, edificioJaponesMtl],
             ['oxxo', oxxoObj, oxxoMtl],
+            ['kaykit_a', kaykitAObj, kaykitAMtl],
+            ['kaykit_b', kaykitBObj, kaykitBMtl],
+            ['kaykit_c', kaykitCObj, kaykitCMtl],
+            ['kaykit_d', kaykitDObj, kaykitDMtl],
+            ['kaykit_e', kaykitEObj, kaykitEMtl],
+            ['kaykit_f', kaykitFObj, kaykitFMtl],
+            ['kaykit_g', kaykitGObj, kaykitGMtl],
+            ['kaykit_h', kaykitHObj, kaykitHMtl],
         ];
         for (const [nombre, obj, mtl] of edificios) {
             const loader = new ObjLoader();
@@ -325,6 +349,8 @@ class TrafficScene extends Scene {
                 // Edificios: según el id del obstáculo se escoge el modelo.
         // Así la ciudad se ve variada pero sale igual cada vez.
         const ESTRELLA = ['edificio_chico', 'edificio_mediano', 'edificio_grande'];
+        const RELLENO = ['kaykit_a', 'kaykit_b', 'kaykit_c', 'kaykit_d', 'kaykit_e',
+                         'kaykit_f', 'kaykit_g', 'kaykit_h', 'edificio_ladrillo', 'edificio_japones'];
         for (const obstacle of obstacles) {
             const [x, z] = this.toWorld(obstacle);
             const n = Number(obstacle.id);
@@ -338,10 +364,8 @@ class TrafficScene extends Scene {
                 modelo = ESTRELLA[Math.floor(n / 20) % 3];
             } else if (n % 47 == 0) {
                 modelo = 'oxxo';
-            } else if (n % 2 == 0) {
-                modelo = 'edificio_ladrillo';
             } else {
-                modelo = 'edificio_japones';
+                modelo = RELLENO[n % RELLENO.length];
             }
 
             // Altura distinta para cada edificio (entre 0.8 y 1.6), como hacíamos con los cubos
