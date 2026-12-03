@@ -5,7 +5,8 @@ import json
 import numpy
 import random
 
-NUM_ROUTES = 3        
+NUM_ROUTES = 3
+SPAWN_EVERY = 5    
 TRUCKS_PER_ROUTE = [1, 1, 1]   
 ROUTES = [
     [(1, 24), (1, 20), (34, 20), (34, 24)],                    
@@ -91,7 +92,7 @@ class CityModel(Model):
     def step(self):
         """Advance the model by one step."""
         self.agents.shuffle_do("step")
-        if self.steps % 10 == 0:
+        if self.steps % SPAWN_EVERY == 0:
             self.spawn_cars()
 
     def build_S(self):

@@ -641,7 +641,7 @@ class TrafficScene extends Scene {
             const stats = await getStats();
             if (this.statsElement) {
                 this.statsElement.textContent =
-                    `Step ${stats.step} · Autos: ${stats.cars} · Creados: ${stats.spawned}` +
+                    `Step ${stats.step} · Circulando: ${stats.cars} · Generados: ${stats.spawned}` +
                     ` · Llegaron: ${stats.arrived}` + (stats.running ? '' : ' · Simulación terminada');
             }
         } catch (error) {
@@ -674,9 +674,9 @@ class TrafficScene extends Scene {
         simFolder.add(this.settings, 'paused').name('Pausa');
 
         const truckFolder = gui.addFolder('Camiones por ruta:');
-        truckFolder.add(this.settings, 'route0', 0, 10, 1).name('Ruta amarilla');
-        truckFolder.add(this.settings, 'route1', 0, 10, 1).name('Ruta verde');
-        truckFolder.add(this.settings, 'route2', 0, 10, 1).name('Ruta azul');
+        truckFolder.add(this.settings, 'route0', 0, 20, 1).name('Ruta amarilla');
+        truckFolder.add(this.settings, 'route1', 0, 20, 1).name('Ruta verde');
+        truckFolder.add(this.settings, 'route2', 0, 20, 1).name('Ruta azul');
         truckFolder.add({ reiniciar: () => { this.pedirReinicio = true; } }, 'reiniciar').name('Reiniciar');
 
         const timeFolder = gui.addFolder('Ciclo día/noche:');
