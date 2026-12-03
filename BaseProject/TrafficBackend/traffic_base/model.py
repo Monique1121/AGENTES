@@ -285,16 +285,15 @@ def a_star(S, D, start, goal, width, height, ocupadas=[], aleatorio=False):
         visited[u] = True
 
         # Actualizar vecinos
-        for v in range(n):
-            if S[u, v] == 1:
-                costo = D[u, v]
-                if aleatorio:
-                    costo = D[u, v] + random.random() * 0.5
-                if v in ocupadas:          # celda con carro: cuesta más
-                    costo = 5
-                if g[u] + costo < g[v]:
-                    g[v] = g[u] + costo
-                    parent[v] = u
+        for v in numpy.nonzero(S[u])[0]:
+            costo = D[u, v]
+            if aleatorio:
+                costo = D[u, v] + random.random() * 0.5
+            if v in ocupadas:          # celda con carro: cuesta más
+                costo = 5
+            if g[u] + costo < g[v]:
+                g[v] = g[u] + costo
+                parent[v] = u
 
     # Reconstruir el camino con parent
     path = []

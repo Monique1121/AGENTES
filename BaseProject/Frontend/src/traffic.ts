@@ -489,7 +489,7 @@ class TrafficScene extends Scene {
     renderCars(viewProjectionMatrix: Mat4, deltaTime: number): void {
         this.sinceUpdate += deltaTime;
         // Fraction of the way between the previous and the current step
-        const t = Math.min(1, this.sinceUpdate / this.settings.updateDelay);
+        const t = Math.min(1, this.sinceUpdate / (this.settings.updateDelay * 1.2));
 
         // Cars and trucks are drawn the same way, only their size changes
         for (const car of [...this.cars.values(), ...this.trucks.values()]) {
