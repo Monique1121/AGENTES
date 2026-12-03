@@ -9,6 +9,7 @@ from traffic_base.agent import *
 from traffic_base.model import CityModel
 
 # Size of the board:
+trucks_per_route = [1, 1, 1]
 number_agents = 10
 width = 28
 height = 28
@@ -25,23 +26,24 @@ cors = CORS(app, origins=["http://localhost"])
 @app.route("/init", methods=["GET", "POST"])
 @cross_origin()
 def initModel():
-    global currentStep, cityModel, number_agents, width, height
+    global currentStep, cityModel, number_agents, width, height, trucks_per_route
 
     if request.method == "POST":
         try:
             number_agents = int(request.json.get("NAgents"))
             width = int(request.json.get("width"))
             height = int(request.json.get("height"))
+            trucks_per_route = request.json.get("trucks", [1, 1, 1])
             currentStep = 0
 
         except Exception as e:
             print(e)
             return jsonify({"message": "Error initializing the model"}), 500
 
-    print(f"Model parameters:{number_agents, width, height}")
+    print(f"Model parameters:{number_agents, width, height}, trucks_per_route:{trucks_per_route}")
 
     # Create the model using the parameters sent by the application
-    cityModel = CityModel(number_agents)
+    cityModel = CityModel(number_agents, trucks_per_route=trucks_per_route)
 
     # Return a message to saying that the model was created successfully
     return jsonify(

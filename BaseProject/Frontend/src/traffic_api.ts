@@ -51,11 +51,11 @@ async function getJSON(endpoint: string): Promise<any> {
 /*
  * Initializes the city model. Returns the size of the map.
  */
-export async function initTrafficModel(): Promise<{ width: number, height: number }> {
+export async function initTrafficModel(trucks: number[] = [1, 1, 1]): Promise<{ width: number, height: number }> {
     const response = await fetch(traffic_server_uri + "init", {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ NAgents: 4, width: 36, height: 35 }),
+        body: JSON.stringify({ NAgents: 4, width: 36, height: 35, trucks: trucks}),
     });
     const result = await response.json();
     console.log(result.message);

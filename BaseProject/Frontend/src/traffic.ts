@@ -143,6 +143,9 @@ class TrafficScene extends Scene {
     settings = {
         updateDelay: 500,      // Milliseconds between simulation steps
         paused: false,
+        route0 : 1,
+        route1 : 1,
+        route2 : 1,
     };
 
 
@@ -558,6 +561,26 @@ class TrafficScene extends Scene {
         }
     }
 
+        /*
+     * Creates the model again with the number of trucks of the sliders.
+     * The city is the same, only the cars and trucks start over.
+     */
+    async restart(): Promise<void> {
+        while (this.updating) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        this.updating = true;            // Stop the steps while the model is created
+        const trucks = [this.settings.route0, this.settings.route1, this.settings.route2];
+        await initTrafficModel(trucks);
+        this.cars.clear();
+        this.trucks.clear();
+        this.updateCars(await getCars());
+        this.updateCars(await getTrucks(), this.trucks, TRUCK_TYPE);
+        this.running = true;
+        this.elapsed = 0;
+        this.updating = false;
+    }
+
     // Setup UI controls
     setupUI() {
         const gui = new GUI();
@@ -565,6 +588,12 @@ class TrafficScene extends Scene {
         const simFolder = gui.addFolder('Simulación:');
         simFolder.add(this.settings, 'updateDelay', 50, 2000).name('ms por step');
         simFolder.add(this.settings, 'paused').name('Pausa');
+
+        const truckFolder = gui.addFolder('Camiones por ruta:');
+        truckFolder.add(this.settings, 'route0', 0, 10, 1).name('Ruta amarilla');
+        truckFolder.add(this.settings, 'route1', 0, 10, 1).name('Ruta verde');
+        truckFolder.add(this.settings, 'route2', 0, 10, 1).name('Ruta azul');
+        truckFolder.add({ reiniciar: () => this.restart() }, 'reiniciar').name('Reiniciar');
 
         const lightFolder = gui.addFolder('Iluminación:');
         lightFolder.addColor(this.getLight('sun'), 'ambient').name('Ambiente');

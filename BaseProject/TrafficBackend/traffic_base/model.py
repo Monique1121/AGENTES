@@ -32,7 +32,7 @@ class CityModel(Model):
         seed: Random seed for the model
     """
 
-    def __init__(self, N, seed=42):
+    def __init__(self, N, seed=42, trucks_per_route=TRUCKS_PER_ROUTE):
 
         super().__init__(seed=seed)
 
@@ -44,6 +44,7 @@ class CityModel(Model):
         self.spawned = 0     # carros creados
         self.arrived = 0
         self.traffic_lights = []
+        self.trucks_per_route = trucks_per_route
 
         # Load the map file. The map file is a text file where each character represents an agent.
         with open("city_files/2026_base.txt") as baseFile:
@@ -199,7 +200,7 @@ class CityModel(Model):
     def spawn_trucks(self):
         for r in range(NUM_ROUTES):
             cells = self.route_cells(ROUTES[r])
-            n = TRUCKS_PER_ROUTE[r]
+            n = self.trucks_per_route[r]
             for t in range(n):
                 # Los camiones de la misma ruta salen repartidos a lo largo de ella
                 start = t * len(cells) // n
