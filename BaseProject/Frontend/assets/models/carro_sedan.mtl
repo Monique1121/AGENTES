@@ -1,0 +1,112 @@
+newmtl carro_sedan_0
+Ka 1.0 1.0 1.0
+Kd 0.1819 0.1819 0.1819
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_sedan_1
+Ka 1.0 1.0 1.0
+Kd 0.2993 0.4200 0.5071
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_sedan_2
+Ka 1.0 1.0 1.0
+Kd 0.9725 0.6328 0.2892
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_sedan_3
+Ka 1.0 1.0 1.0
+Kd 0.7966 0.1915 0.2427
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_sedan_4
+Ka 1.0 1.0 1.0
+Kd 0.9644 0.5564 0.2477
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_sedan_5
+Ka 1.0 1.0 1.0
+Kd 0.4914 0.5311 0.5501
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_sedan_6
+Ka 1.0 1.0 1.0
+Kd 0.7329 0.7775 0.7958
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_sedan_7
+Ka 1.0 1.0 1.0
+Kd 0.9040 0.3081 0.1693
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_sedan_8
+Ka 1.0 1.0 1.0
+Kd 0.8808 0.9002 0.9084
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_sedan_9
+Ka 1.0 1.0 1.0
+Kd 0.4235 0.4588 0.4784
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_sedan_10
+Ka 1.0 1.0 1.0
+Kd 0.3383 0.4687 0.5728
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_sedan_11
+Ka 1.0 1.0 1.0
+Kd 0.1611 0.1611 0.1611
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_sedan_12
+Ka 1.0 1.0 1.0
+Kd 0.5645 0.6119 0.6326
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_sedan_13
+Ka 1.0 1.0 1.0
+Kd 0.2785 0.3942 0.4721
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_sedan_14
+Ka 1.0 1.0 1.0
+Kd 0.4634 0.4461 0.3955
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_sedan_15
+Ka 1.0 1.0 1.0
+Kd 0.6986 0.0856 0.3123
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+

@@ -1,0 +1,42 @@
+newmtl llanta_kaykit_0
+Ka 1.0 1.0 1.0
+Kd 0.1413 0.1413 0.1413
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl llanta_kaykit_1
+Ka 1.0 1.0 1.0
+Kd 0.4464 0.4822 0.5002
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl llanta_kaykit_2
+Ka 1.0 1.0 1.0
+Kd 0.5848 0.6321 0.6542
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl llanta_kaykit_3
+Ka 1.0 1.0 1.0
+Kd 0.2486 0.2486 0.2486
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl llanta_kaykit_4
+Ka 1.0 1.0 1.0
+Kd 0.5242 0.5665 0.5869
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl llanta_kaykit_5
+Ka 1.0 1.0 1.0
+Kd 0.1936 0.1936 0.1936
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+

@@ -1,0 +1,4 @@
+- carro_sedan, carro_taxi, carro_police, carro_hatchback, carro_stationwagon, llanta_kaykit:
+  "KayKit : City Builder Bits" (versión Free) por Kay Lousberg - https://kaylousberg.itch.io/city-builder-bits
+  Licencia CC0 (dominio público, crédito no obligatorio). Convertidos a OBJ con colores planos,
+  con la carrocería girada para que el frente quede en +X y las llantas como modelo aparte.

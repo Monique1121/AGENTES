@@ -37,9 +37,6 @@ import fsPhongGLSL from '../assets/shaders/fs_phong_traffic.glsl?raw';
 import cubeObj from '../assets/models/cube_normals.obj?raw';
 import stoplightObj from '../assets/models/stoplight_1.obj?raw';
 import stoplightMtl from '../assets/models/stoplight_1.mtl?raw';
-import carObj from '../assets/models/car-2024-301.obj?raw';
-import carMtl from '../assets/models/car-2024-301.mtl?raw';
-import wheelObj from '../assets/models/wheel.obj?raw';
 // Truck: Free Low Poly Vehicles Pack by Rgsdev (CC0), converted to OBJ
 import truckObj from '../assets/models/truck.obj?raw';
 import truckMtl from '../assets/models/truck.mtl?raw';
@@ -50,12 +47,6 @@ import sphereObj from '../assets/models/sphere_flat.obj?raw';
 // Edificios convertidos a OBJ con colores planos (ver CREDITOS.txt):
 // Downtown City MegaKit de Quaternius (CC0), Lowpoly Urban Building de AspectStudios,
 // PSX Japanese Apartment de DeadFrame Studio y OXXO de jomalon (CC BY 4.0)
-import edificioChicoObj from '../assets/models/edificio_chico.obj?raw';
-import edificioChicoMtl from '../assets/models/edificio_chico.mtl?raw';
-import edificioMedianoObj from '../assets/models/edificio_mediano.obj?raw';
-import edificioMedianoMtl from '../assets/models/edificio_mediano.mtl?raw';
-import edificioGrandeObj from '../assets/models/edificio_grande.obj?raw';
-import edificioGrandeMtl from '../assets/models/edificio_grande.mtl?raw';
 import edificioLadrilloObj from '../assets/models/edificio_ladrillo.obj?raw';
 import edificioLadrilloMtl from '../assets/models/edificio_ladrillo.mtl?raw';
 import edificioJaponesObj from '../assets/models/edificio_japones.obj?raw';
@@ -78,6 +69,18 @@ import kaykitGObj from '../assets/models/kaykit_g.obj?raw';
 import kaykitGMtl from '../assets/models/kaykit_g.mtl?raw';
 import kaykitHObj from '../assets/models/kaykit_h.obj?raw';
 import kaykitHMtl from '../assets/models/kaykit_h.mtl?raw';
+import carroSedanObj from '../assets/models/carro_sedan.obj?raw';
+import carroSedanMtl from '../assets/models/carro_sedan.mtl?raw';
+import carroTaxiObj from '../assets/models/carro_taxi.obj?raw';
+import carroTaxiMtl from '../assets/models/carro_taxi.mtl?raw';
+import carroPoliceObj from '../assets/models/carro_police.obj?raw';
+import carroPoliceMtl from '../assets/models/carro_police.mtl?raw';
+import carroHatchbackObj from '../assets/models/carro_hatchback.obj?raw';
+import carroHatchbackMtl from '../assets/models/carro_hatchback.mtl?raw';
+import carroStationwagonObj from '../assets/models/carro_stationwagon.obj?raw';
+import carroStationwagonMtl from '../assets/models/carro_stationwagon.mtl?raw';
+import llantaKaykitObj from '../assets/models/llanta_kaykit.obj?raw';
+import llantaKaykitMtl from '../assets/models/llanta_kaykit.mtl?raw';
 
 // Rotation (radians, around Y) so the traffic light faces the cars that
 // arrive in each direction. The model faces +Z. In the world, "Up" in the
@@ -100,19 +103,6 @@ const CAR_ANGLE: Record<string, number> = {
     Down: -Math.PI / 2,
 };
 
-// The car model measures ~9.4 units long; scaled to ~0.85 of a cell
-const CAR_SCALE = 0.09;
-
-// Position of each wheel in the coordinates of the car model
-// (front/back on X, left/right on Z, height of the axle on Y)
-const WHEEL_OFFSETS: [number, number, number][] = [
-    [ 2.9, 0.9,  2.0],
-    [ 2.9, 0.9, -2.0],
-    [-2.6, 0.9,  2.0],
-    [-2.6, 0.9, -2.0],
-];
-// Size of the wheel in car model units (the wheel model has radius 1)
-const WHEEL_SIZE = 0.9;
 
 // How each kind of vehicle is drawn: its model, its size and its wheels
 interface VehicleType {
@@ -124,9 +114,16 @@ interface VehicleType {
 }
 
 const CAR_TYPE: VehicleType = {
-    template: 'car', wheel: 'wheel', scale: CAR_SCALE,
-    wheelOffsets: WHEEL_OFFSETS, wheelSize: [1.6, WHEEL_SIZE, WHEEL_SIZE],
+    template: 'car', wheel: 'llanta_kaykit', scale: 0.85,
+    wheelOffsets: [
+        [ 0.25, 0.072, -0.18], [ 0.25, 0.072, 0.18],
+        [-0.26, 0.072, -0.18], [-0.26, 0.072, 0.18],
+    ],
+    wheelSize: [1, 1, 1],
 };
+
+// Modelos de carro: cada carro toma uno según su id
+const CAR_MODELS = ['carro_sedan', 'carro_taxi', 'carro_police', 'carro_hatchback', 'carro_stationwagon'];
 
 // ------------------------------------------------------- día y noche
 // Momentos del día. Entre uno y otro los colores se van mezclando poco a poco.
@@ -266,9 +263,6 @@ class TrafficScene extends Scene {
         this.addObject('bulb', 'phong', sphere, [0, 0, 0, 1]);  // Black: only its glow is seen
 
         // The car uses the colors of its MTL file (object color white)
-        const carLoader = new ObjLoader();
-        carLoader.loadMtl(carMtl);
-        this.addObject('car', 'phong', carLoader.loadObj(carObj), [1, 1, 1, 1]);
         // One truck template per route, each one with a different body color
         for (let r = 0; r < ROUTE_COLORS.length; r++) {
             const mtl = truckMtl.replace('Kd 0.0 0.351 0.1666', ROUTE_COLORS[r]);
@@ -280,16 +274,8 @@ class TrafficScene extends Scene {
         truckWheelLoader.loadMtl(truckWheelMtl);
         this.addObject('truck_wheel', 'phong', truckWheelLoader.loadObj(truckWheelObj), [1, 1, 1, 1]);
 
-        // The wheel has no MTL file: white vertices and a dark object color
-        const wheel = new ObjLoader().loadObj(wheelObj);
-        wheel.a_color.data = wheel.a_color.data.map(() => 1);
-        this.addObject('wheel', 'phong', wheel, [0.08, 0.08, 0.08, 1]);
-
                 // Edificios: cada modelo se carga una vez y luego se duplica en setupCity
         const edificios = [
-            ['edificio_chico', edificioChicoObj, edificioChicoMtl],
-            ['edificio_mediano', edificioMedianoObj, edificioMedianoMtl],
-            ['edificio_grande', edificioGrandeObj, edificioGrandeMtl],
             ['edificio_ladrillo', edificioLadrilloObj, edificioLadrilloMtl],
             ['edificio_japones', edificioJaponesObj, edificioJaponesMtl],
             ['oxxo', oxxoObj, oxxoMtl],
@@ -301,6 +287,12 @@ class TrafficScene extends Scene {
             ['kaykit_f', kaykitFObj, kaykitFMtl],
             ['kaykit_g', kaykitGObj, kaykitGMtl],
             ['kaykit_h', kaykitHObj, kaykitHMtl],
+            ['carro_sedan', carroSedanObj, carroSedanMtl],
+            ['carro_taxi', carroTaxiObj, carroTaxiMtl],
+            ['carro_police', carroPoliceObj, carroPoliceMtl],
+            ['carro_hatchback', carroHatchbackObj, carroHatchbackMtl],
+            ['carro_stationwagon', carroStationwagonObj, carroStationwagonMtl],
+            ['llanta_kaykit', llantaKaykitObj, llantaKaykitMtl],
         ];
         for (const [nombre, obj, mtl] of edificios) {
             const loader = new ObjLoader();
@@ -348,7 +340,6 @@ class TrafficScene extends Scene {
 
                 // Edificios: según el id del obstáculo se escoge el modelo.
         // Así la ciudad se ve variada pero sale igual cada vez.
-        const ESTRELLA = ['edificio_chico', 'edificio_mediano', 'edificio_grande'];
         const RELLENO = ['kaykit_a', 'kaykit_b', 'kaykit_c', 'kaykit_d', 'kaykit_e',
                          'kaykit_f', 'kaykit_g', 'kaykit_h', 'edificio_ladrillo', 'edificio_japones'];
         for (const obstacle of obstacles) {
@@ -360,9 +351,7 @@ class TrafficScene extends Scene {
             //   1 de cada 47 → OXXO
             //   el resto     → ladrillo o japonés (se alternan)
             let modelo = '';
-            if (n % 20 == 0) {
-                modelo = ESTRELLA[Math.floor(n / 20) % 3];
-            } else if (n % 47 == 0) {
+            if (n % 47 == 0) {
                 modelo = 'oxxo';
             } else {
                 modelo = RELLENO[n % RELLENO.length];
@@ -501,6 +490,8 @@ class TrafficScene extends Scene {
                 let template = type.template;
                 if (info.route !== undefined) {
                     template = `truck_${info.route}`;
+                } else if (type == CAR_TYPE) {
+                    template = CAR_MODELS[Number(info.id) % CAR_MODELS.length];
                 }
                 const body = `${type.template}_${info.id}`;
                 this.duplicateObject(body, template).shininess = 60;

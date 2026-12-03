@@ -1,0 +1,112 @@
+newmtl carro_taxi_0
+Ka 1.0 1.0 1.0
+Kd 0.1504 0.1504 0.1504
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_taxi_1
+Ka 1.0 1.0 1.0
+Kd 0.8403 0.8666 0.8778
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_taxi_2
+Ka 1.0 1.0 1.0
+Kd 0.9664 0.5755 0.2581
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_taxi_3
+Ka 1.0 1.0 1.0
+Kd 0.6658 0.3822 0.1615
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_taxi_4
+Ka 1.0 1.0 1.0
+Kd 0.7431 0.7858 0.8035
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_taxi_5
+Ka 1.0 1.0 1.0
+Kd 0.8230 0.6013 0.2763
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_taxi_6
+Ka 1.0 1.0 1.0
+Kd 0.9040 0.3081 0.1693
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_taxi_7
+Ka 1.0 1.0 1.0
+Kd 0.7966 0.1915 0.2427
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_taxi_8
+Ka 1.0 1.0 1.0
+Kd 0.5089 0.5503 0.5697
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_taxi_9
+Ka 1.0 1.0 1.0
+Kd 0.8980 0.9144 0.9215
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_taxi_10
+Ka 1.0 1.0 1.0
+Kd 0.9089 0.7214 0.3401
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_taxi_11
+Ka 1.0 1.0 1.0
+Kd 0.7755 0.5350 0.2413
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_taxi_12
+Ka 1.0 1.0 1.0
+Kd 0.7200 0.4571 0.2006
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_taxi_13
+Ka 1.0 1.0 1.0
+Kd 0.1262 0.1262 0.1262
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_taxi_14
+Ka 1.0 1.0 1.0
+Kd 0.4534 0.4493 0.4162
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_taxi_15
+Ka 1.0 1.0 1.0
+Kd 0.6986 0.0856 0.3123
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+

@@ -6,7 +6,7 @@ import numpy
 import random
 
 NUM_ROUTES = 3
-SPAWN_EVERY = 5    
+SPAWN_EVERY = 3   
 TRUCKS_PER_ROUTE = [1, 1, 1]   
 ROUTES = [
     [(1, 24), (1, 20), (34, 20), (34, 24)],                    

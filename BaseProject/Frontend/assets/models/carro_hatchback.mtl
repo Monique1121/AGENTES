@@ -1,0 +1,112 @@
+newmtl carro_hatchback_0
+Ka 1.0 1.0 1.0
+Kd 0.1704 0.1704 0.1704
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_hatchback_1
+Ka 1.0 1.0 1.0
+Kd 0.9664 0.5755 0.2581
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_hatchback_2
+Ka 1.0 1.0 1.0
+Kd 0.8597 0.8828 0.8925
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_hatchback_3
+Ka 1.0 1.0 1.0
+Kd 0.4674 0.4663 0.4372
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_hatchback_4
+Ka 1.0 1.0 1.0
+Kd 0.9140 0.9275 0.9333
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_hatchback_5
+Ka 1.0 1.0 1.0
+Kd 0.8666 0.2389 0.2515
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_hatchback_6
+Ka 1.0 1.0 1.0
+Kd 0.8085 0.1332 0.1603
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_hatchback_7
+Ka 1.0 1.0 1.0
+Kd 0.4917 0.5313 0.5503
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_hatchback_8
+Ka 1.0 1.0 1.0
+Kd 0.9040 0.3081 0.1693
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_hatchback_9
+Ka 1.0 1.0 1.0
+Kd 0.7329 0.7775 0.7958
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_hatchback_10
+Ka 1.0 1.0 1.0
+Kd 0.6986 0.0856 0.3123
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_hatchback_11
+Ka 1.0 1.0 1.0
+Kd 0.4366 0.4218 0.3739
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_hatchback_12
+Ka 1.0 1.0 1.0
+Kd 0.7742 0.1271 0.1700
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_hatchback_13
+Ka 1.0 1.0 1.0
+Kd 0.8185 0.1779 0.2162
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_hatchback_14
+Ka 1.0 1.0 1.0
+Kd 0.9294 0.3765 0.3843
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
+newmtl carro_hatchback_15
+Ka 1.0 1.0 1.0
+Kd 0.5796 0.6289 0.6499
+Ks 0.2 0.2 0.2
+Ns 20.0
+d 1.0
+
