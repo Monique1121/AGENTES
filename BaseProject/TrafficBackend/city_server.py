@@ -2,6 +2,8 @@
 # Python flask server to interact with webGL.
 # Octavio Navarro. 2024
 
+import requests
+import json
 import os
 from flask import Flask, request, jsonify
 from flask_cors import CORS, cross_origin
@@ -15,6 +17,33 @@ width = 28
 height = 28
 cityModel = None
 currentStep = 0
+
+# ---------------------------------------------------------------- concurso
+# Datos que da el profe (cambiar en el salón)
+CONTEST_URL = "http://localhost:5000/api/validate_attempt"
+YEAR = 2026
+CLASSROOM = 301
+TEAM_NAME = "Equipo 1"
+SEND_EVERY = 10      # cada cuántos steps se mandan los datos
+
+
+def send_attempt(model):
+    """Manda al servidor del concurso cuántos autos circulan, llegaron y se generaron."""
+    data = {
+        "year": YEAR,
+        "classroom": CLASSROOM,
+        "name": TEAM_NAME,
+        "current_cars": len(model.agents_by_type.get(Car, [])),
+        "total_arrived": model.arrived,
+        "total_spawned": model.spawned,
+    }
+    headers = {"Content-Type": "application/json"}
+    try:
+        response = requests.post(CONTEST_URL, data=json.dumps(data), headers=headers, timeout=2)
+        print("Concurso:", response.status_code, response.json())
+    except Exception as e:
+        # Si el servidor del concurso no responde, la simulación sigue igual
+        print("No se pudo mandar al concurso:", e)
 
 # This application will be used to interact with WebGL
 app = Flask("Traffic example")
@@ -288,6 +317,9 @@ def updateModel():
             # Update the model and return a message to WebGL saying that the model was updated successfully
             cityModel.step()
             currentStep += 1
+            # Mandar los datos al concurso cada SEND_EVERY steps y cuando termina
+            if currentStep % SEND_EVERY == 0 or not cityModel.running:
+                send_attempt(cityModel)
             return jsonify(
                 {
                     "message": f"Model updated to step {currentStep}.",
