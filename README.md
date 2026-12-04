@@ -33,4 +33,4 @@ y peseros con tres rutas fijas.
 2. En otra terminal: `cd BaseProject/Frontend`, `npm install` y `npm run dev`
 
 ## Video de la simulación
-<link del video>
+<[Video de la simulación](https://drive.google.com/file/d/1AFbaW4u2LmgnOnBfDel8Vi8IYKp3voyM/view?usp=sharing)>
