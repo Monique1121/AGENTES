@@ -18,3 +18,19 @@ Para reducir la congestión podemos seguir alguna de estas estrategias:
 - Coordinar los semáforos: los semáforos ajustan sus tiempos entre ellos, o los autos avisan cuándo van a llegar a un cruce para que el semáforo decida cuándo dar la luz verde y cuánto debe durar.
 
 En resumen, queremos demostrar con la simulación que, si los agentes se coordinan de forma inteligente, el tráfico fluye mejor.
+
+## Proyecto final
+
+El proyecto está en la carpeta `BaseProject/`:
+- `TrafficBackend/`: simulación en Mesa y servidor Flask (`city_server.py`)
+- `Frontend/`: visualización en WebGL (`src/traffic.ts`)
+
+Estrategia implementada: rutas menos congestionadas (A* que evita celdas ocupadas)
+y peseros con tres rutas fijas.
+
+### Cómo correrlo
+1. `cd BaseProject/TrafficBackend` y `python city_server.py`
+2. En otra terminal: `cd BaseProject/Frontend`, `npm install` y `npm run dev`
+
+## Video de la simulación
+<link del video>
