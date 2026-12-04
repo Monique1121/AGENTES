@@ -6,7 +6,7 @@ import requests
 import json
 import os
 from flask import Flask, request, jsonify
-from flask_cors import CORS, cross_origin
+from flask_cors  import CORS, cross_origin
 from traffic_base.agent import *
 from traffic_base.model import CityModel
 
@@ -20,11 +20,12 @@ currentStep = 0
 
 # ---------------------------------------------------------------- concurso
 # Datos que da el profe (cambiar en el salón)
-CONTEST_URL = "http://localhost:5000/api/validate_attempt"
+CONTEST_URL = "http://10.49.12.56:5000/api/"
+ENDPOINT = "attempt"
 YEAR = 2026
-CLASSROOM = 301
-TEAM_NAME = "Equipo 8"
-SEND_EVERY = 10      # cada cuántos steps se mandan los datos
+CLASSROOM = 322
+TEAM_NAME = "Peceros"
+SEND_EVERY = 20     # cada cuántos steps se mandan los datos
 
 
 def send_attempt(model):
@@ -39,8 +40,8 @@ def send_attempt(model):
     }
     headers = {"Content-Type": "application/json"}
     try:
-        response = requests.post(CONTEST_URL, data=json.dumps(data), headers=headers, timeout=2)
-        print("Concurso:", response.status_code, response.json())
+        response = requests.post(CONTEST_URL + ENDPOINT, data=json.dumps(data), headers=headers, timeout=2)
+        print("Concurso:", response.status_code, response.text)
     except Exception as e:
         # Si el servidor del concurso no responde, la simulación sigue igual
         print("No se pudo mandar al concurso:", e)
