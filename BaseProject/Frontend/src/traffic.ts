@@ -8,7 +8,12 @@
  * with 3D models and Phong lighting.
  * Step 2: cars and their wheels, moved with transformation matrices.
  * Step 3: the bulb of every traffic light glows green or red.
- *
+ * 
+ * Added: trucks with 3 fixed routes (one color each), road markings,
+ * OBJ models for buildings and cars, and a day/night cycle.
+ *  Parts of this file were made with AI assistance (Claude); see the
+ * "Registro de uso de IA" document. The main ones are marked with "Hecho con apoyo de IA".
+ * 
  * Requires the traffic server running:
  * BaseProject/TrafficBackend/city_server.py
  */
@@ -25,11 +30,11 @@ import { Camera3D } from '../libs/camera3d.ts';
 import { Light3D } from '../libs/light3d.ts';
 import { ObjLoader } from '../libs/obj_loader.ts';
 
-// Functions for the communication with the traffic server
+// Función para cargar los datos de la ciudad y de los agentes desde el servidor
 import { type AgentInfo, initTrafficModel, getCity,
          getTrafficLights, getCars, getTrucks, updateModel, getStats } from './traffic_api.ts';
 
-// Phong shaders (based on the Phong activity, 07_phong_activity)
+// Phong shaders (vertex and fragment) for the 3D models of the city and the agents
 import vsPhongGLSL from '../assets/shaders/vs_phong_traffic.glsl?raw';
 import fsPhongGLSL from '../assets/shaders/fs_phong_traffic.glsl?raw';
 
@@ -44,9 +49,9 @@ import truckWheelObj from '../assets/models/truck_wheel.obj?raw';
 import truckWheelMtl from '../assets/models/truck_wheel.mtl?raw';
 import sphereObj from '../assets/models/sphere_flat.obj?raw';
 
-// Edificios convertidos a OBJ con colores planos (ver CREDITOS.txt):
-// Downtown City MegaKit de Quaternius (CC0), Lowpoly Urban Building de AspectStudios,
-// PSX Japanese Apartment de DeadFrame Studio y OXXO de jomalon (CC BY 4.0)
+// Edificios y carros convertidos a OBJ con colores planos (ver CREDITOS.txt):
+// KayKit City Builder Bits y Car Kit de Kay Lousberg (CC0), Lowpoly Urban Building
+// de AspectStudios, PSX Japanese Apartment de DeadFrame Studio y OXXO de jomalon (CC BY 4.0)
 import edificioLadrilloObj from '../assets/models/edificio_ladrillo.obj?raw';
 import edificioLadrilloMtl from '../assets/models/edificio_ladrillo.mtl?raw';
 import edificioJaponesObj from '../assets/models/edificio_japones.obj?raw';
@@ -69,6 +74,7 @@ import kaykitGObj from '../assets/models/kaykit_g.obj?raw';
 import kaykitGMtl from '../assets/models/kaykit_g.mtl?raw';
 import kaykitHObj from '../assets/models/kaykit_h.obj?raw';
 import kaykitHMtl from '../assets/models/kaykit_h.mtl?raw';
+// Carros (5 modelos) y su llanta, de KayKit
 import carroSedanObj from '../assets/models/carro_sedan.obj?raw';
 import carroSedanMtl from '../assets/models/carro_sedan.mtl?raw';
 import carroTaxiObj from '../assets/models/carro_taxi.obj?raw';
@@ -113,6 +119,8 @@ interface VehicleType {
     wheelSize: [number, number, number];       // Size of the wheel model
 }
 
+// Carro: escala 0.85 para que mida casi una celda.
+// Las 4 llantas: adelante (x = 0.25) y atrás (x = -0.26), a cada lado (z = ±0.18)
 const CAR_TYPE: VehicleType = {
     template: 'car', wheel: 'llanta_kaykit', scale: 0.85,
     wheelOffsets: [
@@ -130,6 +138,8 @@ const CAR_MODELS = ['carro_sedan', 'carro_taxi', 'carro_police', 'carro_hatchbac
 //   cielo:    color del fondo
 //   ambiente: luz ambiental (azul oscuro de noche)
 //   sol:      luz del sol (negro de noche porque no hay sol)
+
+// Hecho con apoyo de IA: Ciclos de dia/noche para la simulación
 const MOMENTOS_DIA = [
     { hora: 0,  cielo: [0.0, 0.0, 0.1], ambiente: [0.1, 0.1, 0.2], sol: [0.0, 0.0, 0.0] },  // noche
     { hora: 5,  cielo: [0.0, 0.0, 0.1], ambiente: [0.1, 0.1, 0.2], sol: [0.0, 0.0, 0.0] },  // noche
@@ -150,6 +160,8 @@ function mezclar(a: number[], b: number[], t: number): Color {
         1.0,
     ];
 }
+
+// Hecho con apoyo de IA: Colores por ruta y llantas del camión
 // The truck route colors are used to tint the truck model, so each route is visually distinct.
 const ROUTE_COLORS = [
     'Kd 1.0 0.85 0.0',     // 0: horizontal (yellow)
@@ -167,10 +179,10 @@ const TRUCK_TYPE: VehicleType = {
     wheelSize: [0.411, 0.411, 0.411],
 };
 
-// A car in the scene: its body, its 4 wheels and the data to animate it
+// A vehicle in the scene: its body, its wheels (4 or 6) and the data to animate it
 interface Car3D {
     body: string;                 // Name of the body object in the scene
-    wheels: string[];             // Names of the 4 wheel objects
+    wheels: string[];             // Names of the wheel objects
     from: [number, number];       // Position (x, z) at the previous step
     to: [number, number];         // Position (x, z) at the current step
     current: [number, number];    // Interpolated position drawn this frame
@@ -185,6 +197,7 @@ interface Car3D {
 // (slightly in front of the lamp so the glowing sphere is visible)
 const GREEN_BULB: [number, number, number] = [ 0.092, 1.987, 0.07];
 const RED_BULB: [number, number, number] = [-0.148, 1.987, 0.07];
+
 // An object of the city and the template (model) it uses
 interface CityObject {
     name: string;
@@ -264,8 +277,9 @@ class TrafficScene extends Scene {
         sphere.a_color.data = sphere.a_color.data.map(() => 1);
         this.addObject('bulb', 'phong', sphere, [0, 0, 0, 1]);  // Black: only its glow is seen
 
-        // The car uses the colors of its MTL file (object color white)
+        // The trucks use the colors of their MTL file (object color white)
         // One truck template per route, each one with a different body color
+        // Hecho con apoyo de IA: se generó un bucle para crear los 3 templates del camión, cada uno con un color distinto según la ruta
         for (let r = 0; r < ROUTE_COLORS.length; r++) {
             const mtl = truckMtl.replace('Kd 0.0 0.351 0.1666', ROUTE_COLORS[r]);
             const truckLoader = new ObjLoader();
@@ -276,7 +290,7 @@ class TrafficScene extends Scene {
         truckWheelLoader.loadMtl(truckWheelMtl);
         this.addObject('truck_wheel', 'phong', truckWheelLoader.loadObj(truckWheelObj), [1, 1, 1, 1]);
 
-                // Edificios: cada modelo se carga una vez y luego se duplica en setupCity
+        // Edificios: cada modelo se carga una vez y luego se duplica en setupCity
         const edificios = [
             ['edificio_ladrillo', edificioLadrilloObj, edificioLadrilloMtl],
             ['edificio_japones', edificioJaponesObj, edificioJaponesMtl],
@@ -323,7 +337,7 @@ class TrafficScene extends Scene {
         return object;
     }
 
-        /*
+    /*
      * Dibuja una marca de pintura en el piso: el cubo aplastado casi a 0 de alto.
      * sx y sz son la mitad del largo en x y en z (el cubo mide 2 de lado).
      */
@@ -352,7 +366,8 @@ class TrafficScene extends Scene {
             tile.transforms.s = { x: 0.5, y: 0.05, z: 0.5 };
         }
 
-                // ---- Pintura de la calle ----
+        // ---- Pintura de la calle ----
+        // Hecho con apoyo de IA: se generó un bucle para pintar las líneas entre carriles y las cebras en los semáforos
         // Guardamos la dirección de cada celda de calle para poder revisar a sus vecinas
         const direcciones = new Map<string, string>();
         for (const road of [...roads, ...trafficLights]) {
@@ -399,7 +414,8 @@ class TrafficScene extends Scene {
             }
         }
 
-                // Edificios: según el id del obstáculo se escoge el modelo.
+        // Hecho con apoyo de IA: Edificios con relleno, OXXO y MegaKit, con altura aleatoria según el id del obstáculo
+        // Edificios: según el id del obstáculo se escoge el modelo.
         // Así la ciudad se ve variada pero sale igual cada vez.
         const RELLENO = ['kaykit_a', 'kaykit_b', 'kaykit_c', 'kaykit_d', 'kaykit_e',
                          'kaykit_f', 'kaykit_g', 'kaykit_h', 'edificio_ladrillo', 'edificio_japones'];
@@ -542,7 +558,7 @@ class TrafficScene extends Scene {
 
     /*
      * Receives the new positions of the cars from the server.
-     * New cars get a body and 4 wheels; cars that arrived are removed.
+     * New cars get a body and (4 or 6) wheels; cars that arrived are removed.
      */
     updateCars(carsInfo: AgentInfo[], vehicles: Map<string, Car3D> = this.cars,
                type: VehicleType = CAR_TYPE): void {
@@ -578,7 +594,7 @@ class TrafficScene extends Scene {
                 vehicles.set(info.id, {
                     body, wheels, type,
                     from: [x, z], to: [x, z], current: [x, z],
-                    angleFrom: angle, angleTo: angle, angle: angle, // Cambio
+                    angleFrom: angle, angleTo: angle, angle: angle, 
                 });
             } else {
                 // Existing car: it goes from where it is drawn now to the new cell
@@ -634,8 +650,8 @@ class TrafficScene extends Scene {
 
     /*
      * Draws every car with transformation matrices:
-     *   Car   = T(position) * Ry(direction) * S(scale)
-     *   Wheel = Car * T(offset) * Ry(90) * S(size)
+     * Car   = T(position) * Ry(direction) * S(scale)
+     * Wheel = Car * T(offset) * Ry(+-90) * S(size)
      * The wheels are children of the car: they move and turn with it.
      */
     renderCars(viewProjectionMatrix: Mat4, deltaTime: number): void {
@@ -776,7 +792,7 @@ class TrafficScene extends Scene {
             const trucksInfo = await getTrucks();
             this.updateCars(carsInfo);
             this.updateCars(trucksInfo, this.trucks, TRUCK_TYPE);
-            // Cuanto tiempo paso realmente desde las posiciones anteriores.
+            // Cuánto tiempo pasó desde la última vez que llegaron posiciones nuevas de los carros
             // Si el servidor tarda mas que el slider, la animacion dura mas
             // y los carros no se quedan parados esperando.
             const ahora = performance.now();

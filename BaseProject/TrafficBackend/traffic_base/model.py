@@ -5,15 +5,19 @@ import json
 import numpy
 import random
 
+# Hecho con apoyo de IA: rutas fijas de los camiones.
+# Cada ruta es una lista de esquinas (x, y); route_cells() rellena las celdas entre ellas.
+# 0: horizontal (amarilla), 1: vertical (verde), 2: mezcla (azul)
 NUM_ROUTES = 3
-SPAWN_EVERY = 10
-TRUCKS_PER_ROUTE = [1, 1, 1]   
+SPAWN_EVERY = 10 #Cada cuántos pasos se crean carros nuevos (si hay espacio en las esquinas)
+TRUCKS_PER_ROUTE = [1, 1, 1] 
 ROUTES = [
     [(1, 24), (1, 20), (34, 20), (34, 24)],                    
     [(12, 35), (12, 1), (16, 1), (16, 35)],                     
     [(1, 35), (1, 6), (34, 6), (34, 24), (16, 24), (16, 35)],   
 ]
 
+# Cuánto cambia (x, y) al moverse en cada dirección, y cuál es la dirección contraria
 MOVES = {"Up": (0, 1),
          "Down": (0, -1),
          "Left": (-1, 0),
@@ -84,6 +88,9 @@ class CityModel(Model):
 
         for light in self.traffic_lights:
             light.direction = light_direction(light)
+
+        # Matriz de adyacencia S: S[u, v] = 1 si un carro puede pasar de la celda u a la v.
+        # Matriz de costos D: 1 si sigue derecho, 3 si da vuelta.
         self.S = self.build_S()
         self.running = True
         self.spawn_trucks()
@@ -129,9 +136,6 @@ class CityModel(Model):
         return S
     
     def spawn_cars(self):
-        # mx, my = self.width // 2, self.height // 2
-        # corners = [(0, 0), (self.width - 1, 0), (0, self.height - 1), (self.width - 1, self.height - 1),   # esquinas
-                   # (mx, 0), (mx, self.height - 1), (0, my), (self.width - 1, my)]                           # mitad de cada lado
         corners = [(0, 0), (self.width - 1, 0), (0, self.height - 1), (self.width - 1, self.height - 1)]
         added = 0
 
@@ -152,7 +156,7 @@ class CityModel(Model):
             car.goal = destination.cell
             car.route = []
             for i in path[1:]:            # [1:] porque el primero es donde ya está
-                car.route.append(self.grid[numpy.unravel_index(i, (self.width, self.height))])     # convertir el número i en celda (paso 2)
+                car.route.append(self.grid[numpy.unravel_index(i, (self.width, self.height))])     # convertir el número i en celda
 
             added += 1
             self.spawned += 1
@@ -160,6 +164,9 @@ class CityModel(Model):
         if added == 0:
             self.running = False
 
+    # Calcula la ruta de una celda a otra con A*.
+    # Si avoid_traffic es True, las celdas con carros o camiones cuestan más.
+    # aleatorio: le suma un poco de azar al costo (por ahora no se usa).
     def find_route(self, cell, goal_cell, avoid_traffic=False, aleatorio=False):
         start = numpy.ravel_multi_index(cell.coordinate, (self.width, self.height))
         goal = numpy.ravel_multi_index(goal_cell.coordinate, (self.width, self.height))
@@ -171,19 +178,15 @@ class CityModel(Model):
                     ocupadas.append(numpy.ravel_multi_index(a.cell.coordinate, (self.width, self.height)))
 
         path = a_star(self.S, self.D, start, goal, self.width, self.height, ocupadas, aleatorio)
-        # (lo demás igual)
+        
 
-        route = []                                        # ← estas 4 líneas
-        for i in path[1:]:                                #   tienen que estar
+        route = []                                      
+        for i in path[1:]:                              
             route.append(self.grid[numpy.unravel_index(i, (self.width, self.height))])
         return route
 
-    def stop_in_front(self, destination):
-        # La parada es la calle que entra al destino (la que tiene un 1 hacia él en S)
-        d = numpy.ravel_multi_index(destination.cell.coordinate, (self.width, self.height))
-        u = numpy.nonzero(self.S[:, d])[0][0]
-        return self.grid[numpy.unravel_index(u, (self.width, self.height))]
-
+    # Hecho con apoyo de IA: rellena las celdas entre cada esquina y la siguiente
+    # (la última se une con la primera para cerrar la vuelta)
     def route_cells(self, esquinas):
     # Rellena las celdas entre cada esquina y la siguiente (la última se une con la primera)
         celdas = []
@@ -209,6 +212,7 @@ class CityModel(Model):
                 y = y + dy
         return celdas
 
+    # Hecho con apoyo de IA: crea los camiones de cada ruta, repartidos a lo largo de ella
     def spawn_trucks(self):
         for r in range(NUM_ROUTES):
             celdas = self.route_cells(ROUTES[r])

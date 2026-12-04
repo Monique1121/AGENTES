@@ -1,12 +1,12 @@
 from mesa.discrete_space import CellAgent, FixedAgent
-PACIENCIA = 3
-PROB_PASARSE_ALTO = 0.2
+PACIENCIA = 3 # Cuántos pasos espera un carro antes de buscar otra ruta
+PROB_PASARSE_ALTO = 0.2 # Probabilidad de que un carro se pase el alto
 # Nombre de cada movimiento
 MOVES_NOMBRE = {(0, 1): "Up", (0, -1): "Down", (-1, 0): "Left", (1, 0): "Right"}
 
 class Car(CellAgent):
     """
-    Agent that moves randomly.
+    Car that follows its A* route to its destination.
     """
     def __init__(self, model, cell):
         """
@@ -17,7 +17,6 @@ class Car(CellAgent):
         """
         super().__init__(model)
         self.cell = cell
-        self.destination = None
         self.goal = None
         self.route = []
         self.direction = "Left"
@@ -27,9 +26,11 @@ class Car(CellAgent):
                 self.direction = a.direction
 
     def step(self):
-        """ 
-        Determines the new direction it will take, and then moves
         """
+        Subsumption architecture (4 layers, see the report):
+        each step the car either recalculates its route, waits, moves or arrives.
+        """
+        # Sin ruta, busca una nueva
         if len(self.route) == 0:
             return
 
@@ -37,15 +38,18 @@ class Car(CellAgent):
 
         if any(isinstance(a, Car) for a in siguiente.agents):
             self.waiting += 1
+            # Capa 1: paciencia. Si lleva 3 steps esperando, busca otra ruta
             if self.waiting >= PACIENCIA:
                 self.buscar_otra_ruta()
                 self.waiting = 0
             return
 
+        # Capa 2: no pasarse el rojo (el camión a veces sí se lo pasa)
         for a in siguiente.agents:
             if isinstance(a, Traffic_Light) and a.state == False and not self.se_pasa_el_alto():
                 return
-
+        
+        # Capa 3: seguir la ruta. Avanza a la siguiente celda
         x0, y0 = self.cell.coordinate
         x1, y1 = siguiente.coordinate
         movimiento = MOVES_NOMBRE[(x1 - x0, y1 - y0)]
@@ -53,11 +57,15 @@ class Car(CellAgent):
         self.waiting = 0
         self.cell = siguiente
         self.route.pop(0)
+
+        # Si la calle nueva va en otra dirección, toma la dirección del movimiento
+        # (así el frontend sabe hacia dónde girarlo)
         for a in self.cell.agents:
             if isinstance(a, Road) or isinstance(a, Traffic_Light):
                 if a.direction != self.direction:
                     self.direction = movimiento
 
+        # Capa 4: llegar. Si ya no le quedan celdas, llegó a su destino
         if len(self.route) == 0:
             self.arrive()
 
@@ -75,14 +83,15 @@ class Car(CellAgent):
 
 class Truck(Car):
     """
-    Camión que sigue una ruta fija (hecha a mano) dando vueltas.
+    Hecho con apoyo de IA.
+    Camión que sigue una ruta fija dando vueltas.
     Nunca sale de la ciudad y no cambia su camino.
     """
     def __init__(self, model, cell, vuelta, route_number):
         super().__init__(model, cell)
         self.vuelta = vuelta              # todas las celdas de una vuelta a la ruta
         self.route_number = route_number  # 0, 1 o 2 (para saber de qué color pintarlo)
-        self.route = self.vuelta.copy()
+        self.route = self.vuelta.copy()   # la ruta que sigue en cada vuelta (se va vaciando a medida que avanza)
 
     def arrive(self):
         # Cuando termina la vuelta, empieza otra igual
